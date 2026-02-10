@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "Account": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Account",
+      "type": "object",
+      "description": "Represents an account enrolled in the SecurePass application for generating TOTP codes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Account entity."
+        },
+        "accountName": {
+          "type": "string",
+          "description": "The name of the account, as displayed to the user."
+        },
+        "secret": {
+          "type": "string",
+          "description": "The secret key used to generate TOTP codes for this account. This should be securely stored."
+        },
+        "algorithm": {
+          "type": "string",
+          "description": "The hashing algorithm used for TOTP generation (e.g., SHA1, SHA256, SHA512).",
+          "format": "string"
+        },
+        "digits": {
+          "type": "number",
+          "description": "The number of digits in the generated TOTP code (typically 6 or 8)."
+        },
+        "period": {
+          "type": "number",
+          "description": "The time step in seconds for TOTP generation (typically 30)."
+        },
+        "issuer": {
+          "type": "string",
+          "description": "The organization or service that issued the TOTP secret."
+        }
+      },
+      "required": [
+        "id",
+        "accountName",
+        "secret",
+        "algorithm",
+        "digits",
+        "period"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/accounts/{accountId}",
+        "definition": {
+          "entityName": "Account",
+          "schema": {
+            "$ref": "#/backend/entities/Account"
+          },
+          "description": "Stores account details for each user. Each account contains the information necessary for TOTP generation. Authorization is based on the authenticated user ID matching the userId path parameter.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "accountId",
+              "description": "The unique identifier for the account."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The data structure is designed to store user accounts for the SecurePass application, focusing on secure storage and retrieval of account details for TOTP generation. The core principle applied is Authorization Independence. Each user has their own collection of accounts, ensuring that access control is straightforward and based on the user's authentication status.\n\n*   **Authorization Independence:** Each account is stored under the user's document (`/users/{userId}/accounts/{accountId}`), so authorization is implicitly tied to the authenticated user (`request.auth.uid`). There is no need to `get()` any parent document to determine authorization.\n*   **QAPs Support:** Secure list operations are achieved by scoping accounts to individual users. Listing accounts under `/users/{userId}/accounts` is secure because the rule only needs to check if `request.auth.uid == userId`.\n\nThe structure is simple and does not require complex security rules. It supports the core features of the application, including secure storage, TOTP generation, and account management."
+  }
+}

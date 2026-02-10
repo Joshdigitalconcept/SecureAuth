@@ -1,0 +1,110 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model for a
+ * TOTP (Time-based One-Time Password) application. The primary goal is to
+ * ensure that a user's sensitive account secrets are completely isolated and
+ * accessible only by that user.
+ *
+ * Data Structure: All user-specific data is nested within a user-owned
+ * document tree. The main path is `/users/{userId}/accounts/{accountId}`,
+ * which means all authorization can be derived directly from the path without
+ * needing to read other documents.
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: All operations (read, write, delete) on an account
+ *   document are restricted to the user whose UID matches the `{userId}` in
+ *   the path.
+ * - No Public Data: There are no publicly readable collections. All data is
+ *   considered private to its owner.
+ * - No User Listing: The rules do not allow for listing documents in the
+ *   top-level `/users` collection, preventing enumeration of all app users.
+ *
+ * Denormalization for Authorization: The data structure inherently follows
+ * this principle. By placing an `accounts` subcollection under `/users/{userId}`,
+ * the `userId` required for authorization is always present in the path. This
+ * results in fast, secure, and simple rules that do not require any costly
+ * `get()` calls to other documents.
+ *
+ * Structural Segregation: This principle is not directly applicable, as all
+ * account data is considered private, and there is no public/private state
+ * for an account. The entire collection is secured as a private entity.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    //----------------------------------------------------------------------
+    // Helper Functions
+    //----------------------------------------------------------------------
+
+    /**
+     * isSignedIn
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * isOwner
+     * Checks if the authenticated user's ID matches the user ID in the path.
+     * This is the fundamental rule for user-owned data.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * isExistingOwner
+     * Ensures a document exists before allowing an update or delete, and
+     * verifies that the requester is the owner. Prevents operations on
+     * non-existent paths.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * isCreatingValidAccount
+     * Validates an incoming 'Account' document on creation.
+     * - The user must be the owner of the data path.
+     * - The document's internal `id` field must match the document ID from the
+     *   path, ensuring relational integrity.
+     */
+    function isCreatingValidAccount(userId, accountId) {
+      return isOwner(userId) && request.resource.data.id == accountId;
+    }
+
+    /**
+     * isUpdatingValidAccount
+     * Validates an 'Account' document on update.
+     * - Ensures the document's internal `id` field cannot be changed after creation.
+     */
+    function isUpdatingValidAccount() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+
+    //----------------------------------------------------------------------
+    // Collection Rules
+    //----------------------------------------------------------------------
+
+    /**
+     * @description Rules for a user's private collection of TOTP accounts. Each
+     *              account is strictly owned by the user.
+     * @path        /users/{userId}/accounts/{accountId}
+     * @allow       (create, get, list, update, delete) An authenticated user (e.g., auth.uid = 'user123') accessing their own accounts path (`/users/user123/accounts/abc`).
+     * @deny        (any) An authenticated user (e.g., auth.uid = 'user456') trying to access another user's accounts (`/users/user123/accounts/abc`).
+     * @principle   Restricts access to a user's own data tree. Enforces strict ownership for all operations.
+     */
+    match /users/{userId}/accounts/{accountId} {
+      // READ: Only the owner can read their own account documents.
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      // WRITE: Only the owner can create, update, or delete their own accounts.
+      allow create: if isCreatingValidAccount(userId, accountId);
+      allow update: if isExistingOwner(userId) && isUpdatingValidAccount();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
