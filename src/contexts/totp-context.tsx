@@ -41,17 +41,17 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const firestore = useFirestore();
 
-  const accountsColPath = user ? `users/${user.uid}/accounts` : null;
-  const accountsColRef = accountsColPath
-    ? collection(firestore, accountsColPath)
-    : null;
-  const accountsQuery = accountsColRef
-    ? query(accountsColRef, orderBy('issuer', 'asc'))
-    : null;
+  const accountsQuery = useMemoFirebase(() => {
+    if (!user) {
+      return null;
+    }
+    return query(
+      collection(firestore, `users/${user.uid}/accounts`),
+      orderBy('issuer', 'asc')
+    );
+  }, [user, firestore]);
 
-  const memoizedQuery = useMemoFirebase(() => accountsQuery, [accountsQuery]);
-
-  const { data: accounts, isLoading } = useCollection<Account>(memoizedQuery);
+  const { data: accounts, isLoading } = useCollection<Account>(accountsQuery);
 
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
@@ -91,8 +91,9 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     (
       accountData: Omit<Account, 'id' | 'algorithm' | 'digits' | 'period'>
     ) => {
-      if (!accountsColRef) return;
+      if (!user) return;
 
+      const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
       const newAccount: Omit<Account, 'id'> = {
         ...accountData,
         algorithm: 'SHA1',
@@ -105,16 +106,16 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
       setDocumentNonBlocking(docRef, finalAccount, {});
     },
-    [accountsColRef]
+    [user, firestore]
   );
 
   const deleteAccount = useCallback(
     (accountId: string) => {
-      if (!accountsColPath) return;
-      const docRef = doc(firestore, accountsColPath, accountId);
+      if (!user) return;
+      const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
       deleteDocumentNonBlocking(docRef);
     },
-    [accountsColPath, firestore]
+    [user, firestore]
   );
 
   const getAccountCode = (accountId: string) => codes[accountId];
