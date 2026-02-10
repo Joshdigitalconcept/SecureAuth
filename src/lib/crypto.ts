@@ -60,7 +60,7 @@ export async function encryptData(password: string, data: string): Promise<strin
   
   const saltHex = toHex(salt);
   const ivHex = toHex(iv);
-  const ciphertextHex = toHex(ciphertext);
+  const ciphertextHex = toHex(new Uint8Array(ciphertext));
 
   return JSON.stringify({ salt: saltHex, iv: ivHex, ciphertext: ciphertextHex });
 }
