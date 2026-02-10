@@ -63,7 +63,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   function handleSimulateScan() {
     const simulatedAccount = {
       issuer: 'Demo Service',
-      secret: 'ABCDEFGHIJKLMNOP', // Valid-looking but fake
+      secret: 'JBSWY3DPEHPK3PXP', // Valid Base32 secret
     };
     addAccount(simulatedAccount);
      toast({
@@ -126,7 +126,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
                     <FormItem>
                       <FormLabel>Secret Key</FormLabel>
                       <FormControl>
-                        <Input placeholder="Your Base32 secret" {...field} />
+                        <Input type="password" placeholder="Paste your secret key" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
