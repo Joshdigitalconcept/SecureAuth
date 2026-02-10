@@ -15,6 +15,7 @@ import {
   setDocumentNonBlocking,
   deleteDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
+import { TOTP } from 'otpauth';
 
 const thirtySeconds = 30;
 
@@ -30,12 +31,6 @@ interface TotpContextType {
 }
 
 const TotpContext = createContext<TotpContextType | undefined>(undefined);
-
-const generateFakeTotp = () => {
-  return Math.floor(Math.random() * 1000000)
-    .toString()
-    .padStart(6, '0');
-};
 
 export function TotpProvider({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
@@ -60,7 +55,20 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     if (!currentAccounts) return;
     const newCodes: Record<string, string> = {};
     currentAccounts.forEach(acc => {
-      newCodes[acc.id] = generateFakeTotp();
+      try {
+        const totp = new TOTP({
+          issuer: acc.issuer,
+          label: acc.accountName,
+          algorithm: acc.algorithm || 'SHA1',
+          digits: acc.digits || 6,
+          period: acc.period || 30,
+          secret: acc.secret,
+        });
+        newCodes[acc.id] = totp.generate();
+      } catch (e) {
+        console.error(`Failed to generate code for ${acc.issuer}:`, e);
+        newCodes[acc.id] = 'Error';
+      }
     });
     setCodes(newCodes);
   }, []);
@@ -74,10 +82,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const timer = setInterval(() => {
       const epoch = Math.floor(Date.now() / 1000);
-      const remaining = thirtySeconds - (epoch % thirtySeconds);
-      setProgress((remaining / thirtySeconds) * 100);
+      const currentPeriod = accounts?.[0]?.period || thirtySeconds;
+      const remaining = currentPeriod - (epoch % currentPeriod);
+      setProgress((remaining / currentPeriod) * 100);
 
-      if (remaining === thirtySeconds) {
+      if (remaining === currentPeriod) {
         if (accounts) {
           generateAllCodes(accounts);
         }
