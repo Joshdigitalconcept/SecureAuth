@@ -25,18 +25,18 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <AddAccountDialog>
-             <Tooltip>
+          <Tooltip>
+            <AddAccountDialog>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label="Add new account">
                   <Plus className="size-5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>
-                <p>Add new account</p>
-              </TooltipContent>
-            </Tooltip>
-          </AddAccountDialog>
+            </AddAccountDialog>
+            <TooltipContent>
+              <p>Add new account</p>
+            </TooltipContent>
+          </Tooltip>
           <ExportAccounts />
           <Tooltip>
             <TooltipTrigger asChild>
