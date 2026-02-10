@@ -20,23 +20,23 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
       <div className="container mx-auto flex max-w-lg items-center justify-between p-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-7 text-primary" />
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             SecurePass
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <Tooltip>
-            <AddAccountDialog>
+          <AddAccountDialog>
+            <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Add new account">
-                  <Plus className="size-5" />
-                </Button>
+                  <Button variant="ghost" size="icon" aria-label="Add new account">
+                    <Plus className="size-5" />
+                  </Button>
               </TooltipTrigger>
-            </AddAccountDialog>
-            <TooltipContent>
-              <p>Add new account</p>
-            </TooltipContent>
-          </Tooltip>
+              <TooltipContent>
+                <p>Add new account</p>
+              </TooltipContent>
+            </Tooltip>
+          </AddAccountDialog>
           <ExportAccounts />
           <Tooltip>
             <TooltipTrigger asChild>

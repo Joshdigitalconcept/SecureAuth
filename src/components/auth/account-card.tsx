@@ -90,7 +90,7 @@ export function AccountCard({ account }: AccountCardProps) {
         title: 'Account Deleted',
         description: `The account ${account.issuer} (${account.accountName}) has been removed.`,
     });
-    setIsDeleteDialogOpen(false);
+    setTimeout(() => setIsDeleteDialogOpen(false), 0);
   }
 
   return (
@@ -103,14 +103,14 @@ export function AccountCard({ account }: AccountCardProps) {
                 <AccountIcon issuer={account.issuer} />
               </div>
               <div>
-                <CardTitle className="text-xl">{account.issuer}</CardTitle>
+                <CardTitle className="text-lg sm:text-xl">{account.issuer}</CardTitle>
                 <CardDescription>{account.accountName}</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between">
             <span
-              className="font-mono text-4xl font-bold tracking-wider text-primary"
+              className="font-mono text-3xl font-bold tracking-wider text-primary sm:text-4xl"
               aria-label={`Current code is ${formatTotpCode(code)}`}
             >
               {formatTotpCode(code)}

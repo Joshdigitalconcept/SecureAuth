@@ -73,16 +73,16 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
                 const importedAccounts: Omit<Account, 'id'>[] = JSON.parse(decryptedJson);
 
                 let importedCount = 0;
-                importedAccounts.forEach(account => {
+                for (const account of importedAccounts) {
                     addAccount(account);
                     importedCount++;
-                });
+                }
 
                 toast({
                     title: 'Import Successful',
                     description: `Imported ${importedCount} account(s).`,
                 });
-                setDialogOpen(false);
+                setTimeout(() => setDialogOpen(false), 0);
             } catch (error: any) {
                 toast({
                     variant: 'destructive',
@@ -202,7 +202,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
       title: "Account Added",
       description: `Successfully added ${values.issuer}.`,
     });
-    setIsOpen(false);
+    setTimeout(() => setIsOpen(false), 0);
     form.reset();
   }
 
