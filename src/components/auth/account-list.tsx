@@ -6,9 +6,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { KeyRound } from 'lucide-react';
 import { AddAccountDialog } from './add-account-dialog';
 import { Button } from '../ui/button';
+import { Skeleton } from '../ui/skeleton';
 
 export function AccountList() {
-  const { accounts } = useTotp();
+  const { accounts, isLoading } = useTotp();
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto max-w-lg space-y-4">
+        <Skeleton className="h-[152px] w-full rounded-lg" />
+        <Skeleton className="h-[152px] w-full rounded-lg" />
+        <Skeleton className="h-[152px] w-full rounded-lg" />
+      </div>
+    );
+  }
 
   if (accounts.length === 0) {
     return (

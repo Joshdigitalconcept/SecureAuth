@@ -83,7 +83,7 @@ export function AccountCard({ account }: AccountCardProps) {
     deleteAccount(account.id);
     toast({
         title: 'Account Deleted',
-        description: `The account ${account.issuer} (${account.name}) has been removed.`,
+        description: `The account ${account.issuer} (${account.accountName}) has been removed.`,
     });
     setIsDeleteDialogOpen(false);
   }
@@ -99,7 +99,7 @@ export function AccountCard({ account }: AccountCardProps) {
               </div>
               <div>
                 <CardTitle className="text-xl">{account.issuer}</CardTitle>
-                <CardDescription>{account.name}</CardDescription>
+                <CardDescription>{account.accountName}</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -139,7 +139,7 @@ export function AccountCard({ account }: AccountCardProps) {
                 <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete your
-                  account for <span className="font-semibold">{account.issuer} ({account.name})</span>.
+                  account for <span className="font-semibold">{account.issuer} ({account.accountName})</span>.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

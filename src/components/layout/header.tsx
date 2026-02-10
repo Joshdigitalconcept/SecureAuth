@@ -1,14 +1,14 @@
 "use client";
 
 import { Button } from '@/components/ui/button';
-import { Lock, Plus, ShieldCheck } from 'lucide-react';
+import { LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 
 interface AppHeaderProps {
-  onLock: () => void;
+  onSignOut: () => void;
 }
 
-export function AppHeader({ onLock }: AppHeaderProps) {
+export function AppHeader({ onSignOut }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur-sm">
       <div className="container mx-auto flex max-w-lg items-center justify-between p-4">
@@ -27,10 +27,10 @@ export function AppHeader({ onLock }: AppHeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={onLock}
-            aria-label="Lock application"
+            onClick={onSignOut}
+            aria-label="Sign out"
           >
-            <Lock className="size-5" />
+            <LogOut className="size-5" />
           </Button>
         </div>
       </div>

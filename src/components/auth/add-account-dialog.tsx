@@ -30,7 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
-  name: z.string().min(1, { message: 'Account name is required' }),
+  accountName: z.string().min(1, { message: 'Account name is required' }),
   secret: z
     .string()
     .min(1, { message: 'Secret key is required' })
@@ -48,7 +48,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
     resolver: zodResolver(formSchema),
     defaultValues: {
       issuer: '',
-      name: '',
+      accountName: '',
       secret: '',
     },
   });
@@ -66,7 +66,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   function handleSimulateScan() {
     const simulatedAccount = {
       issuer: 'Demo Service',
-      name: 'demo@example.com',
+      accountName: 'demo@example.com',
       secret: 'ABCDEFGHIJKLMNOP', // Valid-looking but fake
     };
     addAccount(simulatedAccount);
@@ -125,7 +125,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
                 />
                 <FormField
                   control={form.control}
-                  name="name"
+                  name="accountName"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Account Name (e.g., user@example.com)</FormLabel>
