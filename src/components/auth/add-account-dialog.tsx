@@ -23,12 +23,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera, UploadCloud } from 'lucide-react';
-import React, { useState, useRef } from 'react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud, VideoOff } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { decryptData } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 
 const formSchema = z.object({
@@ -122,8 +123,68 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
     )
 }
 
+function ScanTab() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    const getCameraPermission = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        setHasCameraPermission(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings to use this feature.',
+        });
+      }
+    };
+
+    getCameraPermission();
+
+    return () => {
+      stream?.getTracks().forEach(track => track.stop());
+    };
+  }, [toast]);
+
+  return (
+    <div className="relative flex flex-col items-center justify-center gap-4 rounded-lg border-2 border-dashed border-border bg-muted/50 p-4 text-center">
+      <div className="relative w-full overflow-hidden rounded-md aspect-video bg-background">
+        <video ref={videoRef} className="w-full h-full" autoPlay playsInline muted />
+        {hasCameraPermission === false && (
+           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50">
+             <VideoOff className="size-12 text-destructive" />
+             <p className="text-destructive-foreground">Camera access is required.</p>
+           </div>
+        )}
+      </div>
+      {hasCameraPermission === false && (
+        <Alert variant="destructive">
+          <AlertTitle>Camera Access Required</AlertTitle>
+          <AlertDescription>
+            Please allow camera access in your browser settings to scan QR codes.
+          </AlertDescription>
+        </Alert>
+      )}
+       <p className="text-xs text-muted-foreground">
+        A QR code parsing library would be needed to complete this feature.
+      </p>
+    </div>
+  );
+}
+
+
 export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("scan");
   const { addAccount } = useTotp();
   const { toast } = useToast();
   
@@ -144,19 +205,6 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
     setIsOpen(false);
     form.reset();
   }
-  
-  function handleSimulateScan() {
-    const simulatedAccount = {
-      issuer: 'SecurePass (Demo)',
-      secret: 'JBSWY3DPEHPK3PXP', // Valid Base32 secret
-    };
-    addAccount(simulatedAccount);
-     toast({
-      title: "Demo Account Added",
-      description: `Successfully added SecurePass (Demo).`,
-    });
-    setIsOpen(false);
-  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -168,25 +216,14 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
             Add an account by scanning a QR, importing a backup, or entering details manually.
           </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="scan">
+        <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="scan">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="scan"><QrCode className="mr-2 size-4" /> Scan QR</TabsTrigger>
             <TabsTrigger value="import"><UploadCloud className="mr-2 size-4" /> Import</TabsTrigger>
             <TabsTrigger value="manual"><HardDriveUpload className="mr-2 size-4" /> Manual</TabsTrigger>
           </TabsList>
           <TabsContent value="scan" className="p-1">
-              <div className="flex flex-col items-center justify-center gap-4 rounded-lg border-2 border-dashed border-border bg-muted/50 p-8 text-center">
-                  <div className="rounded-full bg-background p-4">
-                    <Camera className="size-12 text-muted-foreground" />
-                  </div>
-                  <p className="text-muted-foreground">
-                    A real app would use the camera to scan a QR code.
-                  </p>
-                  <Button onClick={handleSimulateScan} className="bg-accent text-accent-foreground hover:bg-accent/90">
-                    Add a Demo Account
-                  </Button>
-                  <p className="text-xs text-muted-foreground">Click to add a sample account for demonstration.</p>
-              </div>
+            {isOpen && activeTab === 'scan' ? <ScanTab /> : null}
           </TabsContent>
           <TabsContent value="import">
             <ImportTab setDialogOpen={setIsOpen} />
