@@ -28,6 +28,7 @@ import React, { useState, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { decryptData } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
+import { Label } from '../ui/label';
 
 
 const formSchema = z.object({
@@ -95,7 +96,7 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
     return (
         <div className="space-y-4 pt-4">
             <div>
-                <FormLabel htmlFor="import-file">Backup File</FormLabel>
+                <Label htmlFor="import-file">Backup File</Label>
                 <Input
                     id="import-file"
                     type="file"
@@ -105,7 +106,7 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
                 />
             </div>
             <div>
-                <FormLabel htmlFor="import-password">Backup Password</FormLabel>
+                <Label htmlFor="import-password">Backup Password</Label>
                 <Input
                     id="import-password"
                     type="password"
