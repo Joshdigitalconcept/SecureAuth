@@ -68,7 +68,7 @@ export function ExportAccounts() {
         description: 'Your encrypted backup file has been downloaded.',
       });
       setPassword('');
-      setTimeout(() => setIsOpen(false), 0);
+      setIsOpen(false);
     } catch (error) {
       console.error('Export failed', error);
       toast({

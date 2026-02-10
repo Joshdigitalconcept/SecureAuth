@@ -90,7 +90,7 @@ export function AccountCard({ account }: AccountCardProps) {
         title: 'Account Deleted',
         description: `The account ${account.issuer} (${account.accountName}) has been removed.`,
     });
-    setTimeout(() => setIsDeleteDialogOpen(false), 0);
+    setIsDeleteDialogOpen(false);
   }
 
   return (

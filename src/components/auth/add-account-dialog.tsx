@@ -82,7 +82,7 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
                     title: 'Import Successful',
                     description: `Imported ${importedCount} account(s).`,
                 });
-                setTimeout(() => setDialogOpen(false), 0);
+                setDialogOpen(false);
             } catch (error: any) {
                 toast({
                     variant: 'destructive',
@@ -202,7 +202,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
       title: "Account Added",
       description: `Successfully added ${values.issuer}.`,
     });
-    setTimeout(() => setIsOpen(false), 0);
+    setIsOpen(false);
     form.reset();
   }
 
