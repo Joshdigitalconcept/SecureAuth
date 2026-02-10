@@ -147,13 +147,13 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   
   function handleSimulateScan() {
     const simulatedAccount = {
-      issuer: 'Demo Service',
+      issuer: 'SecurePass (Demo)',
       secret: 'JBSWY3DPEHPK3PXP', // Valid Base32 secret
     };
     addAccount(simulatedAccount);
      toast({
-      title: "Account Added",
-      description: `Successfully added demo account.`,
+      title: "Demo Account Added",
+      description: `Successfully added SecurePass (Demo).`,
     });
     setIsOpen(false);
   }
@@ -180,12 +180,12 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
                     <Camera className="size-12 text-muted-foreground" />
                   </div>
                   <p className="text-muted-foreground">
-                    To scan a QR code, your device's camera would be used here.
+                    A real app would use the camera to scan a QR code.
                   </p>
                   <Button onClick={handleSimulateScan} className="bg-accent text-accent-foreground hover:bg-accent/90">
-                    Simulate a Scan
+                    Add a Demo Account
                   </Button>
-                  <p className="text-xs text-muted-foreground">This is a demo. No camera access is requested.</p>
+                  <p className="text-xs text-muted-foreground">Click to add a sample account for demonstration.</p>
               </div>
           </TabsContent>
           <TabsContent value="import">

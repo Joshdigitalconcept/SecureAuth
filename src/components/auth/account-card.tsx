@@ -32,6 +32,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 interface AccountCardProps {
   account: Account;
@@ -39,7 +44,7 @@ interface AccountCardProps {
 
 const AccountIcon = ({ issuer }: { issuer: string }) => {
   const normalizedIssuer = issuer.toLowerCase();
-  
+
   if (normalizedIssuer.includes('github')) {
     return (
       <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" className="size-full fill-current">
@@ -110,21 +115,36 @@ export function AccountCard({ account }: AccountCardProps) {
             >
               {formatTotpCode(code)}
             </span>
-            <Button variant="ghost" size="icon" onClick={handleCopy}>
-              <Copy className="size-5 text-muted-foreground" />
-              <span className="sr-only">Copy code</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" onClick={handleCopy}>
+                  <Copy className="size-5 text-muted-foreground" />
+                  <span className="sr-only">Copy code</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Copy code</p>
+              </TooltipContent>
+            </Tooltip>
           </CardContent>
         </div>
         <div className="relative flex h-full flex-col items-center justify-between self-stretch border-l bg-muted/50 px-4 py-4">
           <CountdownCircle progress={progress} />
            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <MoreVertical className="size-5 text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon">
+                      <MoreVertical className="size-5 text-muted-foreground" />
+                      <span className="sr-only">More options</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>More options</p>
+                </TooltipContent>
+              </Tooltip>
               <DropdownMenuContent align="end">
                 <AlertDialogTrigger asChild>
                    <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">

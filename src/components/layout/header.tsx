@@ -4,6 +4,11 @@ import { Button } from '@/components/ui/button';
 import { LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccounts } from '@/components/auth/export-accounts';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 interface AppHeaderProps {
   onSignOut: () => void;
@@ -21,19 +26,33 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
         </div>
         <div className="flex items-center gap-2">
           <AddAccountDialog>
-            <Button variant="ghost" size="icon" aria-label="Add new account">
-              <Plus className="size-5" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Add new account">
+                  <Plus className="size-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Add new account</p>
+              </TooltipContent>
+            </Tooltip>
           </AddAccountDialog>
           <ExportAccounts />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onSignOut}
-            aria-label="Sign out"
-          >
-            <LogOut className="size-5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onSignOut}
+                aria-label="Sign out"
+              >
+                <LogOut className="size-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Sign out</p>
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </header>
