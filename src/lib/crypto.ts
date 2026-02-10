@@ -1,17 +1,23 @@
 'use client';
 
-// Helper to convert Uint8Array to hex string
-function toHex(buffer: Uint8Array): string {
-    return Array.from(buffer)
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
+// Helper to convert Uint8Array to Base64 string
+function toBase64(buffer: Uint8Array): string {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
 }
 
-// Helper to convert hex string to Uint8Array
-function fromHex(hexString: string): Uint8Array {
-    const bytes = new Uint8Array(hexString.length / 2);
-    for (let i = 0; i < hexString.length; i += 2) {
-        bytes[i / 2] = parseInt(hexString.substring(i, i + 2), 16);
+// Helper to convert Base64 string to Uint8Array
+function fromBase64(base64String: string): Uint8Array {
+    const binaryString = atob(base64String);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
     }
     return bytes;
 }
@@ -58,31 +64,35 @@ export async function encryptData(password: string, data: string): Promise<strin
     encodedData
   );
   
-  const saltHex = toHex(salt);
-  const ivHex = toHex(iv);
-  const ciphertextHex = toHex(new Uint8Array(ciphertext));
-
-  return JSON.stringify({ salt: saltHex, iv: ivHex, ciphertext: ciphertextHex });
+  return JSON.stringify({ 
+    salt: toBase64(salt), 
+    iv: toBase64(iv), 
+    ciphertext: toBase64(new Uint8Array(ciphertext)) 
+  });
 }
 
 // Function to decrypt data
 export async function decryptData(password: string, encryptedJson: string): Promise<string> {
-  const { salt: saltHex, iv: ivHex, ciphertext: ciphertextHex } = JSON.parse(encryptedJson);
+  const { salt, iv, ciphertext } = JSON.parse(encryptedJson);
 
-  const salt = fromHex(saltHex);
-  const iv = fromHex(ivHex);
-  const ciphertext = fromHex(ciphertextHex);
+  const saltBuffer = fromBase64(salt);
+  const ivBuffer = fromBase64(iv);
+  const ciphertextBuffer = fromBase64(ciphertext);
 
-  const key = await deriveKey(password, salt);
+  if (ciphertextBuffer.length === 0) {
+       throw new Error('Import failed: backup file seems to be corrupted or empty.');
+  }
+
+  const key = await deriveKey(password, saltBuffer);
 
   try {
     const decrypted = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: iv,
+        iv: ivBuffer,
       },
       key,
-      ciphertext
+      ciphertextBuffer
     );
 
     const dec = new TextDecoder();
