@@ -42,7 +42,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
 
   const accountsQuery = useMemoFirebase(() => {
-    if (!user) {
+    if (!user || !firestore) {
       return null;
     }
     return query(
