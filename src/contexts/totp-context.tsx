@@ -21,7 +21,7 @@ const thirtySeconds = 30;
 
 interface TotpContextType {
   accounts: Account[];
-  addAccount: (account: Pick<Account, 'issuer' | 'secret'>) => void;
+  addAccount: (accountData: Partial<Omit<Account, 'id'>>) => void;
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
   progress: number;
@@ -95,16 +95,18 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   }, [accounts, generateAllCodes]);
 
   const addAccount = useCallback(
-    (accountData: Pick<Account, 'issuer' | 'secret'>) => {
-      if (!user || !firestore) return;
+    (accountData: Partial<Omit<Account, 'id'>>) => {
+      if (!user || !firestore || !accountData.issuer || !accountData.secret) return;
 
       const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
+      
       const newAccount: Omit<Account, 'id'> = {
-        ...accountData,
-        accountName: user.email || 'No email',
-        algorithm: 'SHA1',
-        digits: 6,
-        period: 30,
+        issuer: accountData.issuer,
+        secret: accountData.secret,
+        accountName: accountData.accountName || user.email || 'No email',
+        algorithm: accountData.algorithm || 'SHA1',
+        digits: accountData.digits || 6,
+        period: accountData.period || 30,
       };
 
       const docRef = doc(accountsColRef);

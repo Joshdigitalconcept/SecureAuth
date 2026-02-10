@@ -23,9 +23,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera } from 'lucide-react';
-import React, { useState } from 'react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud } from 'lucide-react';
+import React, { useState, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { decryptData } from '@/lib/crypto';
+import type { Account } from '@/lib/types';
+
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
@@ -36,6 +39,87 @@ const formSchema = z.object({
       message: 'Secret must be a valid Base32 string',
     }),
 });
+
+function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }) {
+    const { addAccount } = useTotp();
+    const { toast } = useToast();
+    const [password, setPassword] = useState('');
+    const [file, setFile] = useState<File | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (event.target.files) {
+            setFile(event.target.files[0]);
+        }
+    };
+
+    const handleImport = async () => {
+        if (!file || !password) {
+            toast({
+                variant: 'destructive',
+                title: 'Missing file or password',
+                description: 'Please select a backup file and enter the password.',
+            });
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const encryptedJson = e.target?.result as string;
+                const decryptedJson = await decryptData(password, encryptedJson);
+                const importedAccounts: Omit<Account, 'id'>[] = JSON.parse(decryptedJson);
+
+                let importedCount = 0;
+                importedAccounts.forEach(account => {
+                    addAccount(account);
+                    importedCount++;
+                });
+
+                toast({
+                    title: 'Import Successful',
+                    description: `Imported ${importedCount} account(s).`,
+                });
+                setDialogOpen(false);
+            } catch (error: any) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Import Failed',
+                    description: error.message || 'Could not decrypt or parse the backup file. Check your password.',
+                });
+            }
+        };
+        reader.readAsText(file);
+    };
+    
+    return (
+        <div className="space-y-4 pt-4">
+            <div>
+                <FormLabel htmlFor="import-file">Backup File</FormLabel>
+                <Input
+                    id="import-file"
+                    type="file"
+                    accept=".json"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                />
+            </div>
+            <div>
+                <FormLabel htmlFor="import-password">Backup Password</FormLabel>
+                <Input
+                    id="import-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password for the backup file"
+                />
+            </div>
+            <Button onClick={handleImport} className="w-full">
+                Import Accounts
+            </Button>
+        </div>
+    )
+}
 
 export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -78,15 +162,15 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add New Account</DialogTitle>
+          <DialogTitle>Add Account</DialogTitle>
           <DialogDescription>
-            Add a new 2FA account by scanning a QR code or entering details
-            manually.
+            Add an account by scanning a QR, importing a backup, or entering details manually.
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="scan">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="scan"><QrCode className="mr-2 size-4" /> Scan QR</TabsTrigger>
+            <TabsTrigger value="import"><UploadCloud className="mr-2 size-4" /> Import</TabsTrigger>
             <TabsTrigger value="manual"><HardDriveUpload className="mr-2 size-4" /> Manual</TabsTrigger>
           </TabsList>
           <TabsContent value="scan" className="p-1">
@@ -103,9 +187,12 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
                   <p className="text-xs text-muted-foreground">This is a demo. No camera access is requested.</p>
               </div>
           </TabsContent>
+          <TabsContent value="import">
+            <ImportTab setDialogOpen={setIsOpen} />
+          </TabsContent>
           <TabsContent value="manual">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <FormField
                   control={form.control}
                   name="issuer"

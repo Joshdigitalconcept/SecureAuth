@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { LogOut, Plus, ShieldCheck } from 'lucide-react';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
+import { ExportAccounts } from '@/components/auth/export-accounts';
 
 interface AppHeaderProps {
   onSignOut: () => void;
@@ -24,6 +25,7 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
               <Plus className="size-5" />
             </Button>
           </AddAccountDialog>
+          <ExportAccounts />
           <Button
             variant="ghost"
             size="icon"
