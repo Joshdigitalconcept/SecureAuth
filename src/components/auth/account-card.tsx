@@ -147,7 +147,10 @@ export function AccountCard({ account }: AccountCardProps) {
               </Tooltip>
               <DropdownMenuContent align="end">
                 <AlertDialogTrigger asChild>
-                   <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+                   <DropdownMenuItem
+                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    onSelect={(e) => e.preventDefault()}
+                  >
                     <Trash2 className="mr-2 size-4" />
                     Delete
                   </DropdownMenuItem>
