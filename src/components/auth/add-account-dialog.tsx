@@ -11,7 +11,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Form,
   FormControl,
@@ -30,7 +29,6 @@ import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
-  accountName: z.string().min(1, { message: 'Account name is required' }),
   secret: z
     .string()
     .min(1, { message: 'Secret key is required' })
@@ -48,7 +46,6 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
     resolver: zodResolver(formSchema),
     defaultValues: {
       issuer: '',
-      accountName: '',
       secret: '',
     },
   });
@@ -66,7 +63,6 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
   function handleSimulateScan() {
     const simulatedAccount = {
       issuer: 'Demo Service',
-      accountName: 'demo@example.com',
       secret: 'ABCDEFGHIJKLMNOP', // Valid-looking but fake
     };
     addAccount(simulatedAccount);
@@ -118,19 +114,6 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
                       <FormLabel>Issuer (e.g., Google)</FormLabel>
                       <FormControl>
                         <Input placeholder="GitHub" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="accountName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Account Name (e.g., user@example.com)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="your_username" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

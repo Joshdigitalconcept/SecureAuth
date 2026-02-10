@@ -1,41 +1,180 @@
 "use client";
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Fingerprint, ShieldCheck } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/firebase';
-import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+
+const authSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  password: z
+    .string()
+    .min(6, { message: 'Password must be at least 6 characters long.' }),
+});
+
+type AuthFormData = z.infer<typeof authSchema>;
 
 export function AuthScreen() {
-    const auth = useAuth();
-    
-    const handleAnonymousSignIn = () => {
-        initiateAnonymousSignIn(auth);
+  const auth = useAuth();
+  const { toast } = useToast();
+
+  const form = useForm<AuthFormData>({
+    resolver: zodResolver(authSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  const handleSignUp = async (values: AuthFormData) => {
+    try {
+      await createUserWithEmailAndPassword(auth, values.email, values.password);
+      // No need to toast on success, onAuthStateChanged will handle UI transition
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sign Up Failed',
+        description:
+          error.code === 'auth/email-already-in-use'
+            ? 'This email is already in use. Please sign in.'
+            : error.message,
+      });
     }
+  };
+
+  const handleSignIn = async (values: AuthFormData) => {
+    try {
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sign In Failed',
+        description: 'Invalid email or password. Please try again.',
+      });
+    }
+  };
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm shadow-2xl">
         <CardHeader className="items-center text-center">
-            <ShieldCheck className="size-12 text-primary" />
+          <ShieldCheck className="size-12 text-primary" />
           <CardTitle className="text-2xl font-bold">SecurePass</CardTitle>
+          <CardDescription>
+            Your secure and simple 2FA manager
+          </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col items-center gap-6">
-          <p className="text-muted-foreground">Sign in to sync your accounts</p>
-          <button
-            onClick={handleAnonymousSignIn}
-            className="group flex flex-col items-center gap-2 focus:outline-none"
-          >
-            <div className="rounded-full border-4 border-transparent p-4 transition-colors group-hover:border-primary/20 group-focus:border-primary/20">
-              <Fingerprint className="size-16 text-primary transition-transform group-hover:scale-110" />
-            </div>
-            <span className="text-sm font-medium text-primary">
-              Sign In Anonymously
-            </span>
-          </button>
-           <p className="px-8 text-center text-sm text-muted-foreground">
-            Sign in anonymously to get started. You can link your account to an email and password later.
-          </p>
+        <CardContent>
+          <Tabs defaultValue="signin">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="signin">Sign In</TabsTrigger>
+              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            </TabsList>
+            <TabsContent value="signin">
+              <Form {...form}>
+                <form
+                  onSubmit={form.handleSubmit(handleSignIn)}
+                  className="space-y-4 pt-4"
+                >
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="you@example.com"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="••••••••" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full">
+                    Sign In
+                  </Button>
+                </form>
+              </Form>
+            </TabsContent>
+            <TabsContent value="signup">
+              <Form {...form}>
+                <form
+                  onSubmit={form.handleSubmit(handleSignUp)}
+                  className="space-y-4 pt-4"
+                >
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="you@example.com"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="••••••••" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full">
+                    Create Account
+                  </Button>
+                </form>
+              </Form>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
     </div>

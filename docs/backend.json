@@ -12,7 +12,7 @@
         },
         "accountName": {
           "type": "string",
-          "description": "The name of the account, as displayed to the user."
+          "description": "The name of the account, as displayed to the user. This is typically the user's email address for that service."
         },
         "secret": {
           "type": "string",
@@ -42,14 +42,14 @@
         "secret",
         "algorithm",
         "digits",
-        "period"
+        "period",
+        "issuer"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
