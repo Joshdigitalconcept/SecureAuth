@@ -9,9 +9,6 @@ import { PrivacyProvider } from '@/contexts/privacy-context';
 export const metadata: Metadata = {
   title: 'Secure Authenticator',
   description: 'A secure and simple two-factor authenticator app.',
-  icons: {
-    icon: '/icon.png',
-  },
 };
 
 export default function RootLayout({
