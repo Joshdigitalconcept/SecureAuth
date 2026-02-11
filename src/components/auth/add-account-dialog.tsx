@@ -22,13 +22,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera, UploadCloud, VideoOff } from 'lucide-react';
-import React, { useState, useRef, useEffect } from 'react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { decryptData } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import jsQR from 'jsqr';
+import { URI } from 'otpauth';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
@@ -125,60 +127,140 @@ function ImportTab({ onClose }: ImportTabProps) {
     )
 }
 
-function ScanTab() {
+interface ScanTabProps {
+  onClose: () => void;
+}
+
+function ScanTab({ onClose }: ScanTabProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [activeStream, setActiveStream] = useState<MediaStream | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const { addAccount } = useTotp();
   const { toast } = useToast();
 
+  const stopStream = useCallback(() => {
+    if (activeStream) {
+      activeStream.getTracks().forEach(track => track.stop());
+      setActiveStream(null);
+    }
+  }, [activeStream]);
+
+  const handleScanSuccess = useCallback((uri: string) => {
+    stopStream();
+    try {
+      const otp = URI.parse(uri);
+      addAccount({
+        issuer: otp.issuer,
+        accountName: otp.label,
+        secret: otp.secret.base32,
+        algorithm: otp.algorithm as any,
+        digits: otp.digits,
+        period: otp.period
+      });
+      toast({
+        title: "Account Added via QR",
+        description: `Successfully added ${otp.issuer} (${otp.label}).`,
+      });
+      onClose();
+    } catch (e) {
+      console.error("Failed to parse OTP URI:", e);
+      setScanError("Invalid QR code. Please scan a valid TOTP QR code.");
+      toast({
+        variant: "destructive",
+        title: "Invalid QR Code",
+        description: "The scanned QR code is not a valid one-time password URI.",
+      });
+    }
+  }, [addAccount, toast, onClose, stopStream]);
+
+  // The scanning loop
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    const getCameraPermission = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        setHasCameraPermission(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
+    if (!activeStream || !videoRef.current || !canvasRef.current) return;
+
+    let animationFrameId: number;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const scan = () => {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && ctx) {
+        canvas.height = video.videoHeight;
+        canvas.width = video.videoWidth;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+        if (code) {
+          handleScanSuccess(code.data);
+          return; // Stop scanning
         }
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions in your browser settings to use this feature.',
-        });
       }
+      animationFrameId = requestAnimationFrame(scan);
     };
 
-    getCameraPermission();
+    video.srcObject = activeStream;
+    video.play().catch(e => console.error("Video play failed:", e));
+    scan();
 
     return () => {
-      stream?.getTracks().forEach(track => track.stop());
+      cancelAnimationFrame(animationFrameId);
     };
-  }, [toast]);
+  }, [activeStream, handleScanSuccess]);
+  
+  // Cleanup stream on unmount
+  useEffect(() => {
+      return () => {
+          stopStream();
+      }
+  }, [stopStream]);
+
+
+  const startScan = async (type: 'camera' | 'screen') => {
+    stopStream(); // Stop any existing stream
+    setScanError(null);
+    try {
+      const stream = type === 'camera'
+        ? await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        : await navigator.mediaDevices.getDisplayMedia({ video: { mediaSource: "screen" } as any });
+      setActiveStream(stream);
+    } catch (err) {
+      console.error(`Error starting ${type} scan:`, err);
+      setScanError(`Could not access ${type}. Please check permissions and try again.`);
+    }
+  };
 
   return (
-    <div className="relative flex flex-col items-center justify-center gap-4 rounded-lg border-2 border-dashed border-border bg-muted/50 p-4 text-center">
-      <div className="relative w-full overflow-hidden rounded-md aspect-video bg-background">
-        <video ref={videoRef} className="w-full h-full" autoPlay playsInline muted />
-        {hasCameraPermission === false && (
-           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50">
-             <VideoOff className="size-12 text-destructive" />
-             <p className="text-destructive-foreground">Camera access is required.</p>
-           </div>
+    <div className="flex flex-col items-center justify-center gap-4 pt-4">
+      <div className="relative w-full overflow-hidden rounded-md aspect-video bg-background border-2 border-dashed">
+        <video ref={videoRef} className="w-full h-full object-contain" playsInline muted style={{ display: activeStream ? 'block' : 'none' }} />
+        <canvas ref={canvasRef} style={{ display: 'none' }} />
+        {!activeStream && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-4 text-center">
+             <QrCode className="size-12 text-muted-foreground" />
+             <p className="text-sm text-muted-foreground">Select a source to start scanning a QR code.</p>
+          </div>
         )}
       </div>
-      {hasCameraPermission === false && (
+
+      {scanError && (
         <Alert variant="destructive">
-          <AlertTitle>Camera Access Required</AlertTitle>
-          <AlertDescription>
-            Please allow camera access in your browser settings to scan QR codes.
-          </AlertDescription>
+          <AlertTitle>Scan Failed</AlertTitle>
+          <AlertDescription>{scanError}</AlertDescription>
         </Alert>
       )}
-       <p className="text-xs text-muted-foreground">
-        A QR code parsing library would be needed to complete this feature.
-      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+         <Button onClick={() => startScan('camera')} disabled={!!activeStream}>
+            <Camera className="mr-2" /> Use Camera
+         </Button>
+         <Button onClick={() => startScan('screen')} disabled={!!activeStream}>
+            <ScreenShare className="mr-2" />
+            Scan Screen
+         </Button>
+      </div>
+      {activeStream && <Button variant="outline" onClick={stopStream} className="w-full">Stop Scan</Button>}
     </div>
   );
 }
@@ -227,7 +309,7 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
             <TabsTrigger value="manual"><HardDriveUpload className="mr-2 size-4" /> Manual</TabsTrigger>
           </TabsList>
           <TabsContent value="scan" className="p-1">
-            {isOpen && activeTab === 'scan' ? <ScanTab /> : null}
+            {isOpen && activeTab === 'scan' ? <ScanTab onClose={() => onOpenChange(false)} /> : null}
           </TabsContent>
           <TabsContent value="import">
             <ImportTab onClose={() => onOpenChange(false)} />
