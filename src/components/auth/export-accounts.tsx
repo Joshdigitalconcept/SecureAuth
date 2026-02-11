@@ -125,6 +125,8 @@ export function ExportAccountsDialog({ isOpen, onOpenChange }: ExportAccountsDia
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
+      localStorage.setItem('lastBackupDate', new Date().toISOString());
+
       toast({
         title: 'Export Successful',
         description: 'Your encrypted backup file has been downloaded.',

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { LogOut, Plus, HelpCircle, Download, Menu, Sun, Moon, Laptop, Cog } from 'lucide-react';
+import { LogOut, Plus, HelpCircle, Download, Menu, Sun, Moon, Laptop, Cog, Shield } from 'lucide-react';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccountsDialog } from '@/components/auth/export-accounts';
 import Link from 'next/link';
@@ -51,6 +51,11 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
             <Button variant="ghost" size="icon" aria-label="Export accounts" onClick={() => setIsExportDialogOpen(true)}>
               <Download className="size-5" />
             </Button>
+            <Button asChild variant="ghost" size="icon" aria-label="Dashboard">
+              <Link href="/dashboard">
+                <Shield className="size-5" />
+              </Link>
+            </Button>
              <Button asChild variant="ghost" size="icon" aria-label="Settings">
               <Link href="/settings">
                 <Cog className="size-5" />
@@ -91,6 +96,10 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
                   <span>Export Accounts</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => router.push('/dashboard')}>
+                    <Shield className="mr-2 size-4" />
+                    <span>Dashboard</span>
+                </DropdownMenuItem>
                  <DropdownMenuItem onSelect={() => router.push('/settings')}>
                   <Cog className="mr-2 size-4" />
                   <span>Settings</span>
