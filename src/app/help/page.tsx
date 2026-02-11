@@ -68,7 +68,7 @@ export default function HelpPage() {
                  <AccordionItem value="item-3">
                   <AccordionTrigger>Is my data secure?</AccordionTrigger>
                   <AccordionContent>
-                    Yes. Your account secrets are stored securely in your private Firestore database, which only you can access after logging in. When you export a backup, the file is encrypted using strong AES-GCM encryption. The encryption key is derived from your password, meaning no one can access the contents of the backup file without it. We never store your backup password.
+                    Yes. Your account secrets are stored securely in your private Firestore database, which only you can access after logging in. When you export a backup, the file is encrypted using strong, industry-standard encryption. The encryption key is derived from your password, meaning no one can access the contents of the backup file without it. We never store your backup password.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="item-4">
