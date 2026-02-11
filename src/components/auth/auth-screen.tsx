@@ -128,7 +128,7 @@ export function AuthScreen() {
         // Always show the same generic message.
         toast({
             title: 'Check your email',
-            description: 'If an account with that email exists, we have sent a password reset link.',
+            description: 'If an account with that email exists, we have sent a password reset link. Please also check your spam folder.',
         });
         setIsResetDialogOpen(false);
         resetForm.reset();
