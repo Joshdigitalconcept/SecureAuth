@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useMemo,
 } from 'react';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { collection, query, orderBy, doc } from 'firebase/firestore';
@@ -49,10 +50,10 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
 
-  const generateAllCodes = useCallback((currentAccounts: Account[]) => {
-    if (!currentAccounts) return;
+  const generateAllCodes = useCallback(() => {
+    if (!accounts) return;
     const newCodes: Record<string, string> = {};
-    currentAccounts.forEach(acc => {
+    accounts.forEach(acc => {
       try {
         const totp = new TOTP({
           issuer: acc.issuer,
@@ -69,11 +70,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       }
     });
     setCodes(newCodes);
-  }, []);
+  }, [accounts]);
 
   useEffect(() => {
     if (accounts) {
-      generateAllCodes(accounts);
+      generateAllCodes();
     }
   }, [accounts, generateAllCodes]);
 
@@ -86,7 +87,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
       if (remaining === currentPeriod) {
         if (accounts) {
-          generateAllCodes(accounts);
+          generateAllCodes();
         }
       }
     }, 1000);
@@ -125,16 +126,16 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     [user, firestore]
   );
 
-  const getAccountCode = (accountId: string) => codes[accountId];
+  const getAccountCode = useCallback((accountId: string) => codes[accountId], [codes]);
 
-  const value = {
+  const value = useMemo(() => ({
     accounts: accounts || [],
     addAccount,
     deleteAccount,
     getAccountCode,
     progress,
     isLoading,
-  };
+  }), [accounts, addAccount, deleteAccount, getAccountCode, progress, isLoading]);
 
   return <TotpContext.Provider value={value}>{children}</TotpContext.Provider>;
 }
