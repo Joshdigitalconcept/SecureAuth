@@ -27,18 +27,18 @@ export function ThemeProvider({
   defaultTheme = "system",
   storageKey = "ui-theme",
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window === "undefined") {
-      return defaultTheme;
-    }
+  const [theme, setTheme] = useState<Theme>(defaultTheme);
+  
+  useEffect(() => {
     try {
-      const storedTheme = localStorage.getItem(storageKey);
-      return (storedTheme as Theme) || defaultTheme;
+      const storedTheme = window.localStorage.getItem(storageKey) as Theme | null;
+      if (storedTheme) {
+        setTheme(storedTheme);
+      }
     } catch (e) {
       console.error("Failed to access localStorage for theme:", e);
-      return defaultTheme;
     }
-  });
+  }, [storageKey]);
 
   useEffect(() => {
     const root = window.document.documentElement;
