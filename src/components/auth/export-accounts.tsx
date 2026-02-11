@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTotp } from '@/contexts/totp-context';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,14 +15,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { encryptData } from '@/lib/crypto';
-import { Download } from 'lucide-react';
 import { Label } from '../ui/label';
 
-export function ExportAccounts() {
+interface ExportAccountsDialogProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ExportAccountsDialog({ isOpen, onOpenChange }: ExportAccountsDialogProps) {
   const { accounts } = useTotp();
   const { toast } = useToast();
   const [password, setPassword] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
 
   const handleExport = async () => {
     if (password.length < 8) {
@@ -40,7 +43,7 @@ export function ExportAccounts() {
         title: 'No Accounts to Export',
         description: 'Add an account before exporting.',
       });
-      setIsOpen(false);
+      onOpenChange(false);
       return;
     }
 
@@ -62,8 +65,7 @@ export function ExportAccounts() {
         title: 'Export Successful',
         description: 'Your encrypted backup file has been downloaded.',
       });
-      setPassword('');
-      setIsOpen(false);
+      onOpenChange(false);
     } catch (error) {
       console.error('Export failed', error);
       toast({
@@ -73,13 +75,16 @@ export function ExportAccounts() {
       });
     }
   };
+  
+  // Reset password when dialog closes
+  useEffect(() => {
+      if (!isOpen) {
+          setPassword('');
+      }
+  }, [isOpen]);
 
   return (
-    <>
-      <Button variant="ghost" size="icon" aria-label="Export accounts" onClick={() => setIsOpen(true)}>
-        <Download className="size-5" />
-      </Button>
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Export Encrypted Backup</DialogTitle>
@@ -107,6 +112,5 @@ export function ExportAccounts() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
   );
 }
