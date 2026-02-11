@@ -72,7 +72,12 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       
       if (accounts && accounts.length > 0) {
         const firstAccount = accounts[0];
-        await decryptSecret(firstAccount.encryptedSecret, firstAccount.secretIv, derivedKey);
+        // Only attempt test decryption if the first account seems to have encrypted data.
+        if (firstAccount.encryptedSecret && firstAccount.secretIv) {
+            // This will throw if the password is wrong, which is the desired behavior
+            // to validate the password. The catch block will handle the error.
+            await decryptSecret(firstAccount.encryptedSecret, firstAccount.secretIv, derivedKey);
+        }
       }
 
       setMasterKey(derivedKey);
