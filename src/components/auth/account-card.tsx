@@ -3,7 +3,7 @@
 import React from 'react';
 import { useTotp } from '@/contexts/totp-context';
 import type { Account } from '@/lib/types';
-import { formatTotpCode } from '@/lib/utils';
+import { formatTotpCode, cn } from '@/lib/utils';
 import {
   Card,
   CardContent,
@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Copy, KeyRound, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import { CountdownCircle } from './countdown-circle';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -31,12 +31,17 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { EditAccountDialog } from './edit-account-dialog';
+import { usePrivacy } from '@/contexts/privacy-context';
 
 interface AccountCardProps {
   account: Account;
 }
 
-const AccountIcon = ({ issuer }: { issuer: string }) => {
+const AccountIcon = ({ issuer, hidden }: { issuer: string, hidden?: boolean }) => {
+  if (hidden) {
+    return <KeyRound className="size-6 text-muted-foreground" />;
+  }
+
   const normalizedIssuer = issuer.toLowerCase();
 
   if (normalizedIssuer.includes('github')) {
@@ -63,11 +68,27 @@ const AccountIcon = ({ issuer }: { issuer: string }) => {
 
 export function AccountCard({ account }: AccountCardProps) {
   const { getAccountCode, progress, deleteAccount } = useTotp();
+  const { hideAccountNames, tapToReveal } = usePrivacy();
+  const [isRevealed, setIsRevealed] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const { toast } = useToast();
 
   const code = getAccountCode(account.id);
+  
+  // Set initial state based on global setting
+  React.useEffect(() => {
+    setIsRevealed(!tapToReveal);
+  }, [tapToReveal]);
+
+  // Auto-hide if revealed and tapToReveal is active
+  React.useEffect(() => {
+    if (isRevealed && tapToReveal) {
+      const timer = setTimeout(() => setIsRevealed(false), 30000); // 30 seconds
+      return () => clearTimeout(timer);
+    }
+  }, [isRevealed, tapToReveal]);
+
 
   const handleCopy = () => {
     if (code && code !== 'Error') {
@@ -88,24 +109,41 @@ export function AccountCard({ account }: AccountCardProps) {
     setIsDeleteDialogOpen(false);
   }
 
+  const displayName = hideAccountNames ? '••••••••••' : account.issuer;
+  const displayCode = isRevealed ? formatTotpCode(code) : '••• •••';
+  const canBeRevealed = tapToReveal && code !== 'Error';
+
   return (
     <Card className="overflow-hidden shadow-lg transition-all hover:shadow-xl dark:bg-card">
       <div className="flex items-stretch">
         <div className="flex flex-1 flex-col p-6">
           <div className="flex items-center gap-4">
             <div className="flex size-10 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
-              <AccountIcon issuer={account.issuer} />
+              <AccountIcon issuer={account.issuer} hidden={hideAccountNames} />
             </div>
-            <CardTitle className="text-xl font-semibold">{account.issuer}</CardTitle>
+            <CardTitle className={cn("text-xl font-semibold truncate", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
+                {displayName}
+            </CardTitle>
           </div>
           <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
-            <span
-              className="font-mono text-4xl font-bold tracking-widest text-primary cursor-pointer"
-              aria-label={`Current code is ${formatTotpCode(code)}`}
-              onClick={handleCopy}
+            <div 
+                className={cn("flex items-center gap-2", canBeRevealed && "cursor-pointer")}
+                onClick={canBeRevealed ? () => setIsRevealed(!isRevealed) : undefined}
+                role={canBeRevealed ? "button" : undefined}
+                aria-label={isRevealed ? `Current code is ${formatTotpCode(code)}` : "Tap to reveal code"}
             >
-              {formatTotpCode(code)}
-            </span>
+                <span
+                    className={cn(
+                        "font-mono text-4xl font-bold tracking-widest",
+                        isRevealed ? "text-primary" : "text-muted-foreground"
+                    )}
+                >
+                    {displayCode}
+                </span>
+                {canBeRevealed && (
+                    isRevealed ? <EyeOff className="size-5 text-muted-foreground" /> : <Eye className="size-5 text-muted-foreground" />
+                )}
+            </div>
             <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
               <Copy className="size-5 text-muted-foreground" />
             </Button>

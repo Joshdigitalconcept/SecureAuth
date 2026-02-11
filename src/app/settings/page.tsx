@@ -42,6 +42,8 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccountsDialog } from '@/components/auth/export-accounts';
 import { useRouter } from 'next/navigation';
+import { usePrivacy } from '@/contexts/privacy-context';
+import { Switch } from '@/components/ui/switch';
 
 function UnlockVaultDialog({
   isOpen,
@@ -114,6 +116,7 @@ export default function SettingsPage() {
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
+  const { hideAccountNames, setHideAccountNames, tapToReveal, setTapToReveal } = usePrivacy();
 
   const [isUnlockDialogOpen, setIsUnlockDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
@@ -171,6 +174,37 @@ export default function SettingsPage() {
                 </CardContent>
               </Card>
             )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Privacy</CardTitle>
+                <CardDescription>Control how sensitive information is displayed on the main screen.</CardDescription>
+              </CardHeader>
+              <CardContent className="divide-y p-0">
+                <div className="flex items-center justify-between p-4">
+                    <Label htmlFor="tap-to-reveal-switch" className="flex flex-col gap-1 pr-4">
+                        <span className="font-medium">Tap to Reveal Codes</span>
+                        <span className="text-sm text-muted-foreground">Hide codes by default until tapped.</span>
+                    </Label>
+                    <Switch
+                        id="tap-to-reveal-switch"
+                        checked={tapToReveal}
+                        onCheckedChange={setTapToReveal}
+                    />
+                </div>
+                <div className="flex items-center justify-between p-4">
+                     <Label htmlFor="hide-names-switch" className="flex flex-col gap-1 pr-4">
+                        <span className="font-medium">Hide Account Names</span>
+                        <span className="text-sm text-muted-foreground">Replace names with a generic placeholder.</span>
+                    </Label>
+                    <Switch
+                        id="hide-names-switch"
+                        checked={hideAccountNames}
+                        onCheckedChange={setHideAccountNames}
+                    />
+                </div>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader>
