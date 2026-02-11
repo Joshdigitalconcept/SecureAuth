@@ -92,15 +92,16 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       const firstEncryptedAccount = accounts?.find(acc => acc.encryptedSecret && acc.secretIv);
 
       if (firstEncryptedAccount) {
-          // This will throw if the password is wrong, which is the desired behavior
-          // to validate the password. The catch block will handle the error.
-          await decryptSecret(firstEncryptedAccount.encryptedSecret, firstEncryptedAccount.secretIv, derivedKey);
+          const testResult = await decryptSecret(firstEncryptedAccount.encryptedSecret, firstEncryptedAccount.secretIv, derivedKey);
+          if (testResult === null) {
+            throw new Error("Invalid password or corrupted data.");
+          }
       }
 
       setMasterKey(derivedKey);
-    } catch (e) {
+    } catch (e: any) {
       console.error("Vault unlock failed:", e);
-      setVaultError("Invalid password or corrupted data.");
+      setVaultError(e.message || "Invalid password or corrupted data.");
     } finally {
       setIsUnlocking(false);
     }
@@ -115,10 +116,10 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     
     const newCodes: Record<string, string> = {};
     for (const acc of accounts) {
-        // Only try to decrypt accounts that have encrypted data.
         if (acc.encryptedSecret && acc.secretIv) {
-            try {
-                const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, masterKey);
+            const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, masterKey);
+            
+            if (decryptedSecret) {
                 const totp = new TOTP({
                     issuer: acc.issuer,
                     label: acc.issuer,
@@ -128,14 +129,10 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
                     secret: decryptedSecret,
                 });
                 newCodes[acc.id] = totp.generate();
-            } catch (e) {
-                console.error(`Failed to generate code for ${acc.issuer}:`, e);
-                newCodes[acc.id] = 'Error';
-                // Don't re-lock the vault. This indicates a corrupted account,
-                // not necessarily a wrong password if unlockVault succeeded.
+            } else {
+                 newCodes[acc.id] = 'Error';
             }
         } else {
-             // This is an old, unencrypted account. Mark it as an error.
              console.warn(`Account for ${acc.issuer} is not encrypted. Please re-add it.`);
              newCodes[acc.id] = 'Error';
         }
@@ -239,7 +236,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
           return <VaultLoadingScreen />; 
       }
       
-      const isCreateMode = accounts?.length === 0;
+      const hasEncryptedAccounts = accounts?.some(acc => acc.encryptedSecret && acc.secretIv);
+      const isCreateMode = !hasEncryptedAccounts;
 
       return (
           <TotpContext.Provider value={value}>

@@ -72,14 +72,19 @@ export async function encryptSecret(secret: string, masterKey: CryptoKey): Promi
 }
 
 /**
- * Decrypts an encrypted secret using the master key.
+ * Decrypts an encrypted secret using the master key. Returns null on failure.
  */
-export async function decryptSecret(encryptedSecret: string, iv: string, masterKey: CryptoKey): Promise<string> {
-    const decrypted = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: fromBase64(iv || '') },
-        masterKey,
-        fromBase64(encryptedSecret || '')
-    );
-    const dec = new TextDecoder();
-    return dec.decode(decrypted);
+export async function decryptSecret(encryptedSecret: string, iv: string, masterKey: CryptoKey): Promise<string | null> {
+    try {
+        const decrypted = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: fromBase64(iv || '') },
+            masterKey,
+            fromBase64(encryptedSecret || '')
+        );
+        const dec = new TextDecoder();
+        return dec.decode(decrypted);
+    } catch (e) {
+        console.error("Decryption failed:", e);
+        return null;
+    }
 }
