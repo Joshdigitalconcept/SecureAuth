@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { EditAccountDialog } from './edit-account-dialog';
 import { usePrivacy } from '@/contexts/privacy-context';
+import { Badge } from '@/components/ui/badge';
 
 interface AccountCardProps {
   account: Account;
@@ -127,13 +128,20 @@ export function AccountCard({ account }: AccountCardProps) {
     <Card className="overflow-hidden shadow-lg transition-all hover:shadow-xl dark:bg-card">
       <div className="flex items-stretch">
         <div className="flex flex-1 flex-col p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
+          <div className="flex items-start gap-4">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
               <AccountIcon issuer={account.issuer} hidden={hideAccountNames} />
             </div>
-            <CardTitle className={cn("text-xl font-semibold truncate", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
-                {displayName}
-            </CardTitle>
+            <div className="flex-1 overflow-hidden">
+              <CardTitle className={cn("truncate text-xl font-semibold", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
+                  {displayName}
+              </CardTitle>
+               {!hideAccountNames && account.category && (
+                <Badge variant="secondary" className="mt-1.5 font-normal">
+                  {account.category}
+                </Badge>
+              )}
+            </div>
           </div>
           <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
             <div 
