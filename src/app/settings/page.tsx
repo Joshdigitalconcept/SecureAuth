@@ -44,6 +44,7 @@ import { ExportAccountsDialog } from '@/components/auth/export-accounts';
 import { useRouter } from 'next/navigation';
 import { usePrivacy } from '@/contexts/privacy-context';
 import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
 
 function UnlockVaultDialog({
   isOpen,
@@ -116,7 +117,16 @@ export default function SettingsPage() {
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
-  const { hideAccountNames, setHideAccountNames, tapToReveal, setTapToReveal } = usePrivacy();
+  const {
+    hideAccountNames,
+    setHideAccountNames,
+    tapToReveal,
+    setTapToReveal,
+    shakeToHideEnabled,
+    enableShakeToHide,
+    disableShakeToHide,
+  } = usePrivacy();
+  const { toast } = useToast();
 
   const [isUnlockDialogOpen, setIsUnlockDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
@@ -124,6 +134,22 @@ export default function SettingsPage() {
 
   const handleSignOut = () => {
     auth.signOut();
+  };
+
+  const handleShakeToggle = async (enabled: boolean) => {
+    if (enabled) {
+      const result = await enableShakeToHide();
+      if (result === 'denied') {
+        toast({
+          variant: 'destructive',
+          title: 'Permission Denied',
+          description:
+            'Please enable motion sensor access in your browser settings.',
+        });
+      }
+    } else {
+      disableShakeToHide();
+    }
   };
 
   React.useEffect(() => {
@@ -178,30 +204,59 @@ export default function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Privacy</CardTitle>
-                <CardDescription>Control how sensitive information is displayed on the main screen.</CardDescription>
+                <CardDescription>
+                  Control how sensitive information is displayed on the main
+                  screen.
+                </CardDescription>
               </CardHeader>
               <CardContent className="divide-y p-0">
                 <div className="flex items-center justify-between p-4">
-                    <Label htmlFor="tap-to-reveal-switch" className="flex flex-col gap-1 pr-4">
-                        <span className="font-medium">Tap to Reveal Codes</span>
-                        <span className="text-sm text-muted-foreground">Hide codes by default until tapped.</span>
-                    </Label>
-                    <Switch
-                        id="tap-to-reveal-switch"
-                        checked={tapToReveal}
-                        onCheckedChange={setTapToReveal}
-                    />
+                  <Label
+                    htmlFor="tap-to-reveal-switch"
+                    className="flex flex-col gap-1 pr-4"
+                  >
+                    <span className="font-medium">Tap to Reveal Codes</span>
+                    <span className="text-sm text-muted-foreground">
+                      Hide codes by default until tapped.
+                    </span>
+                  </Label>
+                  <Switch
+                    id="tap-to-reveal-switch"
+                    checked={tapToReveal}
+                    onCheckedChange={setTapToReveal}
+                  />
                 </div>
                 <div className="flex items-center justify-between p-4">
-                     <Label htmlFor="hide-names-switch" className="flex flex-col gap-1 pr-4">
-                        <span className="font-medium">Hide Account Names</span>
-                        <span className="text-sm text-muted-foreground">Replace names with a generic placeholder.</span>
-                    </Label>
-                    <Switch
-                        id="hide-names-switch"
-                        checked={hideAccountNames}
-                        onCheckedChange={setHideAccountNames}
-                    />
+                  <Label
+                    htmlFor="hide-names-switch"
+                    className="flex flex-col gap-1 pr-4"
+                  >
+                    <span className="font-medium">Hide Account Names</span>
+                    <span className="text-sm text-muted-foreground">
+                      Replace names with a generic placeholder.
+                    </span>
+                  </Label>
+                  <Switch
+                    id="hide-names-switch"
+                    checked={hideAccountNames}
+                    onCheckedChange={setHideAccountNames}
+                  />
+                </div>
+                <div className="flex items-center justify-between p-4">
+                  <Label
+                    htmlFor="shake-to-hide-switch"
+                    className="flex flex-col gap-1 pr-4"
+                  >
+                    <span className="font-medium">Shake to Hide</span>
+                    <span className="text-sm text-muted-foreground">
+                      Quickly hide all names and codes by shaking your device.
+                    </span>
+                  </Label>
+                  <Switch
+                    id="shake-to-hide-switch"
+                    checked={shakeToHideEnabled}
+                    onCheckedChange={handleShakeToggle}
+                  />
                 </div>
               </CardContent>
             </Card>
