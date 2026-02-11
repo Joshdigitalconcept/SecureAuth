@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Copy, KeyRound, MoreVertical, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { CountdownCircle } from './countdown-circle';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -30,6 +30,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { EditAccountDialog } from './edit-account-dialog';
 
 interface AccountCardProps {
   account: Account;
@@ -63,6 +64,7 @@ const AccountIcon = ({ issuer }: { issuer: string }) => {
 export function AccountCard({ account }: AccountCardProps) {
   const { getAccountCode, progress, deleteAccount } = useTotp();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const { toast } = useToast();
 
   const code = getAccountCode(account.id);
@@ -119,6 +121,15 @@ export function AccountCard({ account }: AccountCardProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault();
+                  setIsEditDialogOpen(true);
+                }}
+              >
+                <Pencil className="mr-2 size-4" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                 onSelect={(e) => {
                   e.preventDefault();
@@ -148,6 +159,7 @@ export function AccountCard({ account }: AccountCardProps) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          <EditAccountDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} account={account} />
         </div>
       </div>
     </Card>

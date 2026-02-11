@@ -15,6 +15,7 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import {
   setDocumentNonBlocking,
   deleteDocumentNonBlocking,
+  updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
 import { TOTP } from 'otpauth';
 
@@ -23,6 +24,7 @@ const thirtySeconds = 30;
 interface TotpContextType {
   accounts: Account[];
   addAccount: (accountData: Partial<Omit<Account, 'id'>>) => void;
+  updateAccount: (accountId: string, data: Partial<Account>) => void;
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
   progress: number;
@@ -116,6 +118,15 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     },
     [user, firestore]
   );
+  
+  const updateAccount = useCallback(
+    (accountId: string, data: Partial<Account>) => {
+      if (!user || !firestore) return;
+      const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
+      updateDocumentNonBlocking(docRef, data);
+    },
+    [user, firestore]
+  );
 
   const deleteAccount = useCallback(
     (accountId: string) => {
@@ -131,11 +142,12 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     accounts: accounts || [],
     addAccount,
+    updateAccount,
     deleteAccount,
     getAccountCode,
     progress,
     isLoading,
-  }), [accounts, addAccount, deleteAccount, getAccountCode, progress, isLoading]);
+  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, progress, isLoading]);
 
   return <TotpContext.Provider value={value}>{children}</TotpContext.Provider>;
 }

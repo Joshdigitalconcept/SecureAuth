@@ -26,7 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
 
 const formSchema = z.object({
-  accountName: z.string().min(1, { message: 'Account name is required' }),
+  issuer: z.string().min(1, { message: 'Account name is required' }),
 });
 
 interface EditAccountDialogProps {
@@ -42,24 +42,24 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      accountName: '',
+      issuer: '',
     },
   });
   
   useEffect(() => {
     if (account && isOpen) {
       form.reset({
-        accountName: account.accountName,
+        issuer: account.issuer,
       });
     }
   }, [account, form, isOpen]);
 
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    updateAccount(account.id, { accountName: values.accountName });
+    updateAccount(account.id, { issuer: values.issuer });
     toast({
       title: "Account Updated",
-      description: `Successfully updated account name for ${account.issuer}.`,
+      description: `The account name has been changed to "${values.issuer}".`,
     });
     onOpenChange(false);
   }
@@ -68,21 +68,21 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Account</DialogTitle>
+          <DialogTitle>Edit Account Name</DialogTitle>
           <DialogDescription>
-            Update the account name for {account.issuer}.
+            Change the display name for this account.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
             <FormField
               control={form.control}
-              name="accountName"
+              name="issuer"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Account Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., personal@gmail.com" {...field} />
+                    <Input placeholder="e.g., Google (Work)" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
