@@ -119,7 +119,11 @@ export function AuthScreen() {
 
   const handlePasswordReset = async (values: ResetFormData) => {
     try {
-      await sendPasswordResetEmail(auth, values.email);
+      const actionCodeSettings = {
+        url: 'https://jsecureauth.vercel.app/action',
+        handleCodeInApp: true,
+      };
+      await sendPasswordResetEmail(auth, values.email, actionCodeSettings);
     } catch (error: any) {
         // We catch the error but don't show specific details to the user
         // to prevent email enumeration attacks.
