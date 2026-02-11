@@ -22,7 +22,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare } from 'lucide-react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare, AlertTriangle } from 'lucide-react';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { decryptEncryptedBackup, type BackupHeader } from '@/lib/crypto';
@@ -211,6 +211,7 @@ function ScanTab({ onClose }: ScanTabProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [activeStream, setActiveStream] = useState<MediaStream | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
   const { addAccount } = useTotp();
   const { toast } = useToast();
   const jsQRRef = useRef<any>(null);
@@ -226,6 +227,7 @@ function ScanTab({ onClose }: ScanTabProps) {
       activeStream.getTracks().forEach(track => track.stop());
       setActiveStream(null);
     }
+    setIsScreenSharing(false);
   }, [activeStream]);
 
   const handleScanSuccess = useCallback((uri: string) => {
@@ -301,14 +303,28 @@ function ScanTab({ onClose }: ScanTabProps) {
   const startScan = async (type: 'camera' | 'screen') => {
     stopStream(); // Stop any existing stream
     setScanError(null);
+    if (type === 'screen') {
+        setIsScreenSharing(true);
+    }
     try {
       const stream = type === 'camera'
         ? await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
         : await navigator.mediaDevices.getDisplayMedia({ video: { mediaSource: "screen" } as any });
+      
+      // When user stops sharing via browser UI, stop the stream
+      if (stream.getVideoTracks().length > 0) {
+        stream.getVideoTracks()[0].onended = () => {
+            stopStream();
+        };
+      }
+      
       setActiveStream(stream);
     } catch (err) {
       console.error(`Error starting ${type} scan:`, err);
       setScanError(`Could not access ${type}. Please check permissions and try again.`);
+      if (type === 'screen') {
+        setIsScreenSharing(false);
+      }
     }
   };
 
@@ -324,6 +340,16 @@ function ScanTab({ onClose }: ScanTabProps) {
           </div>
         )}
       </div>
+
+      {isScreenSharing && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Screen Sharing Is Active</AlertTitle>
+          <AlertDescription>
+              For your security, ensure you only share the specific window with the QR code. Stop sharing immediately after the scan is complete.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {scanError && (
         <Alert variant="destructive">
