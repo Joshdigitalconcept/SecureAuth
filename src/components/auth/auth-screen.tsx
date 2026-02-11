@@ -157,8 +157,8 @@ export function AuthScreen() {
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md shadow-2xl border-0">
         <CardHeader className="items-center text-center space-y-4">
-          <div className="flex h-28 w-28 items-center justify-center rounded-full bg-primary/10">
-            <Image src="/logo.png" alt="Secure Authenticator Logo" width={80} height={80} />
+          <div className="relative h-28 w-28 overflow-hidden rounded-full bg-primary/10">
+            <Image src="/logo.png" alt="Secure Authenticator Logo" fill className="object-cover" />
           </div>
           <div className="space-y-1">
             <CardTitle className="text-3xl font-bold">Secure Authenticator</CardTitle>
