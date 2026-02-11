@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import Image from 'next/image';
+import { Info } from 'lucide-react';
 
 export function VaultUnlock() {
     const { unlockVault, isUnlocking, vaultError } = useTotp();
@@ -26,13 +27,22 @@ export function VaultUnlock() {
                         <Image src="/logo.png" alt="Secure Authenticator Logo" width={80} height={80} />
                     </div>
                     <div className="space-y-1">
-                        <CardTitle className="text-3xl font-bold">Vault Locked</CardTitle>
+                        <CardTitle className="text-3xl font-bold">Unlock Your Secure Vault</CardTitle>
                         <CardDescription className="text-base text-muted-foreground">
                             Enter your master password to decrypt your accounts.
                         </CardDescription>
                     </div>
                 </CardHeader>
                 <CardContent>
+                    <Alert className="mb-6 bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800 [&>svg]:text-blue-600">
+                        <Info className="size-4" />
+                        <AlertTitle className="font-semibold text-blue-800 dark:text-blue-300">What is a Master Password?</AlertTitle>
+                        <AlertDescription className="text-blue-700 dark:text-blue-400">
+                            Your master password adds a vital layer of security. It encrypts your account secrets locally on your device, so only you can access them.
+                            <br/><br/>
+                            This password is <strong className="font-semibold">different from your login password</strong> and is never sent to any server. This means even if your main account was compromised, your secrets would remain safe.
+                        </AlertDescription>
+                    </Alert>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-2">
                             <Label htmlFor="master-password">Master Password</Label>
