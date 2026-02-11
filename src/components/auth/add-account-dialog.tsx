@@ -22,7 +22,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare, KeyRound } from 'lucide-react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare } from 'lucide-react';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { decryptEncryptedBackup, type BackupHeader } from '@/lib/crypto';
@@ -81,7 +81,6 @@ function ImportTab({ onClose }: ImportTabProps) {
                          throw new Error("Invalid or unsupported backup file format.");
                     }
                     setHeader(fileHeader);
-                    // Default to password if available, otherwise phrase
                     if (fileHeader.wrappedDataKeyPassword) {
                         setUnlockMethod('password');
                     } else {
@@ -117,14 +116,16 @@ function ImportTab({ onClose }: ImportTabProps) {
                 unlockMethod,
                 secret
             });
-            const importedAccounts: Omit<Account, 'id'>[] = JSON.parse(decryptedJson);
+            
+            type ImportedAccount = Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'> & { secret: string };
+            const importedAccounts: ImportedAccount[] = JSON.parse(decryptedJson);
             
             let importedCount = 0;
             let skippedCount = 0;
 
             for (const account of importedAccounts) {
                 const isDuplicate = accounts.some(
-                    acc => acc.issuer === account.issuer && acc.secret === account.secret
+                    acc => acc.issuer === account.issuer
                 );
                 if (!isDuplicate) {
                     addAccount(account);

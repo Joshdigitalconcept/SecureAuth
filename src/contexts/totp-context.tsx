@@ -18,17 +18,23 @@ import {
   updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
 import { TOTP } from 'otpauth';
+import { VaultUnlock } from '@/components/auth/vault-unlock';
+import { deriveMasterKey, encryptSecret, decryptSecret } from '@/lib/vault';
 
 const thirtySeconds = 30;
 
 interface TotpContextType {
   accounts: Account[];
-  addAccount: (accountData: Partial<Omit<Account, 'id'>>) => void;
+  addAccount: (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => void;
   updateAccount: (accountId: string, data: Partial<Account>) => void;
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
   progress: number;
   isLoading: boolean;
+  unlockVault: (password: string) => Promise<void>;
+  isUnlocking: boolean;
+  vaultError: string | null;
+  isVaultLocked: boolean;
 }
 
 const TotpContext = createContext<TotpContextType | undefined>(undefined);
@@ -37,10 +43,12 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const firestore = useFirestore();
 
+  const [masterKey, setMasterKey] = useState<CryptoKey | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+
   const accountsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) {
-      return null;
-    }
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/accounts`),
       orderBy('issuer', 'asc')
@@ -48,37 +56,70 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   }, [user, firestore]);
 
   const { data: accounts, isLoading } = useCollection<Account>(accountsQuery);
+  
+  const unlockVault = useCallback(async (password: string) => {
+    if (!user) {
+      setVaultError("User not authenticated.");
+      return;
+    }
+    
+    setIsUnlocking(true);
+    setVaultError(null);
+
+    try {
+      const salt = new TextEncoder().encode(user.uid);
+      const derivedKey = await deriveMasterKey(password, salt);
+      
+      if (accounts && accounts.length > 0) {
+        const firstAccount = accounts[0];
+        await decryptSecret(firstAccount.encryptedSecret, firstAccount.secretIv, derivedKey);
+      }
+
+      setMasterKey(derivedKey);
+    } catch (e) {
+      console.error("Vault unlock failed:", e);
+      setVaultError("Invalid password or corrupted data.");
+    } finally {
+      setIsUnlocking(false);
+    }
+  }, [user, accounts]);
+
 
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
 
-  const generateAllCodes = useCallback(() => {
-    if (!accounts) return;
+  const generateAllCodes = useCallback(async () => {
+    if (!accounts || !masterKey) return;
+    
     const newCodes: Record<string, string> = {};
-    accounts.forEach(acc => {
-      try {
-        const totp = new TOTP({
-          issuer: acc.issuer,
-          label: acc.issuer,
-          algorithm: acc.algorithm || 'SHA1',
-          digits: acc.digits || 6,
-          period: acc.period || 30,
-          secret: acc.secret,
-        });
-        newCodes[acc.id] = totp.generate();
-      } catch (e) {
-        console.error(`Failed to generate code for ${acc.issuer}:`, e);
-        newCodes[acc.id] = 'Error';
-      }
-    });
+    for (const acc of accounts) {
+        try {
+            const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, masterKey);
+            const totp = new TOTP({
+                issuer: acc.issuer,
+                label: acc.issuer,
+                algorithm: acc.algorithm || 'SHA1',
+                digits: acc.digits || 6,
+                period: acc.period || 30,
+                secret: decryptedSecret,
+            });
+            newCodes[acc.id] = totp.generate();
+        } catch (e) {
+            console.error(`Failed to generate code for ${acc.issuer}:`, e);
+            newCodes[acc.id] = 'Error';
+            setMasterKey(null); // Re-lock vault on decryption error
+            setVaultError("Decryption failed for an account. The vault has been re-locked. Please check your password.");
+            return;
+        }
+    }
     setCodes(newCodes);
-  }, [accounts]);
+  }, [accounts, masterKey]);
 
   useEffect(() => {
-    if (accounts) {
+    if (accounts && masterKey) {
       generateAllCodes();
     }
-  }, [accounts, generateAllCodes]);
+  }, [accounts, masterKey, generateAllCodes]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -87,34 +128,35 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       const remaining = currentPeriod - (epoch % currentPeriod);
       setProgress((remaining / currentPeriod) * 100);
 
-      if (remaining === currentPeriod) {
-        if (accounts) {
+      if (remaining === currentPeriod && masterKey) {
           generateAllCodes();
-        }
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [accounts, generateAllCodes]);
+  }, [accounts, generateAllCodes, masterKey]);
 
   const addAccount = useCallback(
-    (accountData: Partial<Omit<Account, 'id'>>) => {
-      if (!user || !firestore || !accountData.issuer || !accountData.secret) return;
-      
-      const isDuplicate = accounts?.some(
-        acc => acc.issuer === accountData.issuer && acc.secret === accountData.secret
-      );
+    async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => {
+      if (!user || !firestore || !masterKey || !accountData.issuer || !accountData.secret) {
+        console.error("Cannot add account, missing required data or keys.");
+        return;
+      };
 
+      const isDuplicate = accounts?.some(acc => acc.issuer === accountData.issuer);
       if (isDuplicate) {
-          console.log(`Skipping duplicate account: ${accountData.issuer}`);
-          return;
+        console.warn(`An account with the issuer "${accountData.issuer}" already exists. Skipping add.`);
+        return;
       }
+      
+      const { encryptedSecret, iv } = await encryptSecret(accountData.secret, masterKey);
 
       const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
       
       const newAccount: Omit<Account, 'id'> = {
         issuer: accountData.issuer,
-        secret: accountData.secret,
+        encryptedSecret: encryptedSecret,
+        secretIv: iv,
         algorithm: accountData.algorithm || 'SHA1',
         digits: (accountData.digits === 6 || accountData.digits === 8) ? accountData.digits : 6,
         period: (accountData.period === 30 || accountData.period === 60) ? accountData.period : 30,
@@ -125,11 +167,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
       setDocumentNonBlocking(docRef, finalAccount, {});
     },
-    [user, firestore, accounts]
+    [user, firestore, masterKey, accounts]
   );
   
   const updateAccount = useCallback(
-    (accountId: string, data: Partial<Account>) => {
+    (accountId: string, data: Partial<Omit<Account, 'secretIv' | 'encryptedSecret'>>) => {
       if (!user || !firestore) return;
       const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
       updateDocumentNonBlocking(docRef, data);
@@ -148,6 +190,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
   const getAccountCode = useCallback((accountId: string) => codes[accountId], [codes]);
 
+  const isVaultLocked = !!user && !masterKey;
+
   const value = useMemo(() => ({
     accounts: accounts || [],
     addAccount,
@@ -156,7 +200,19 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     getAccountCode,
     progress,
     isLoading,
-  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, progress, isLoading]);
+    unlockVault,
+    isUnlocking,
+    vaultError,
+    isVaultLocked,
+  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked]);
+
+  if (isVaultLocked) {
+      return (
+          <TotpContext.Provider value={value}>
+              <VaultUnlock />
+          </TotpContext.Provider>
+      );
+  }
 
   return <TotpContext.Provider value={value}>{children}</TotpContext.Provider>;
 }

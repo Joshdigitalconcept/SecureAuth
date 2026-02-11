@@ -10,9 +10,13 @@
           "type": "string",
           "description": "Unique identifier for the Account entity."
         },
-        "secret": {
+        "encryptedSecret": {
           "type": "string",
-          "description": "The secret key used to generate TOTP codes for this account. This should be securely stored."
+          "description": "The AES-GCM encrypted TOTP secret, encoded in Base64."
+        },
+        "secretIv": {
+          "type": "string",
+          "description": "The initialization vector (IV) used for AES-GCM encryption, encoded in Base64."
         },
         "algorithm": {
           "type": "string",
@@ -34,7 +38,8 @@
       },
       "required": [
         "id",
-        "secret",
+        "encryptedSecret",
+        "secretIv",
         "algorithm",
         "digits",
         "period",
