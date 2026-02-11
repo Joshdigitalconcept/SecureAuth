@@ -29,6 +29,33 @@ import {
 } from '@/lib/vault';
 import { Skeleton } from '@/components/ui/skeleton';
 
+// --- Start of Utility Functions ---
+function toBase64(buffer: ArrayBuffer): string {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+}
+
+function fromBase64(base64String: string): Uint8Array {
+    if (!base64String) return new Uint8Array(0);
+    try {
+        const binaryString = atob(base64String);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes;
+    } catch (e) {
+        return new Uint8Array(0);
+    }
+}
+// --- End of Utility Functions ---
+
 const thirtySeconds = 30;
 
 interface TotpContextType {
@@ -128,7 +155,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
             wrappedDek: wrappedDek,
         };
         
-        await setDoc(vaultMetaRef, vaultMetadata);
+        await setDocumentNonBlocking(vaultMetaRef, vaultMetadata, {});
         setDek(newDek);
         setIsVaultInitialized(true); // Vault is now initialized
       } else {
