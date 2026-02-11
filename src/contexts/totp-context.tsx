@@ -70,14 +70,13 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       const salt = new TextEncoder().encode(user.uid);
       const derivedKey = await deriveMasterKey(password, salt);
       
-      if (accounts && accounts.length > 0) {
-        const firstAccount = accounts[0];
-        // Only attempt test decryption if the first account seems to have encrypted data.
-        if (firstAccount.encryptedSecret && firstAccount.secretIv) {
-            // This will throw if the password is wrong, which is the desired behavior
-            // to validate the password. The catch block will handle the error.
-            await decryptSecret(firstAccount.encryptedSecret, firstAccount.secretIv, derivedKey);
-        }
+      // Find the first account that appears to be encrypted to test the password
+      const firstEncryptedAccount = accounts?.find(acc => acc.encryptedSecret && acc.secretIv);
+
+      if (firstEncryptedAccount) {
+          // This will throw if the password is wrong, which is the desired behavior
+          // to validate the password. The catch block will handle the error.
+          await decryptSecret(firstEncryptedAccount.encryptedSecret, firstEncryptedAccount.secretIv, derivedKey);
       }
 
       setMasterKey(derivedKey);
@@ -98,23 +97,29 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     
     const newCodes: Record<string, string> = {};
     for (const acc of accounts) {
-        try {
-            const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, masterKey);
-            const totp = new TOTP({
-                issuer: acc.issuer,
-                label: acc.issuer,
-                algorithm: acc.algorithm || 'SHA1',
-                digits: acc.digits || 6,
-                period: acc.period || 30,
-                secret: decryptedSecret,
-            });
-            newCodes[acc.id] = totp.generate();
-        } catch (e) {
-            console.error(`Failed to generate code for ${acc.issuer}:`, e);
-            newCodes[acc.id] = 'Error';
-            setMasterKey(null); // Re-lock vault on decryption error
-            setVaultError("Decryption failed for an account. The vault has been re-locked. Please check your password.");
-            return;
+        // Only try to decrypt accounts that have encrypted data.
+        if (acc.encryptedSecret && acc.secretIv) {
+            try {
+                const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, masterKey);
+                const totp = new TOTP({
+                    issuer: acc.issuer,
+                    label: acc.issuer,
+                    algorithm: acc.algorithm || 'SHA1',
+                    digits: acc.digits || 6,
+                    period: acc.period || 30,
+                    secret: decryptedSecret,
+                });
+                newCodes[acc.id] = totp.generate();
+            } catch (e) {
+                console.error(`Failed to generate code for ${acc.issuer}:`, e);
+                newCodes[acc.id] = 'Error';
+                // Don't re-lock the vault. This indicates a corrupted account,
+                // not necessarily a wrong password if unlockVault succeeded.
+            }
+        } else {
+             // This is an old, unencrypted account. Mark it as an error.
+             console.warn(`Account for ${acc.issuer} is not encrypted. Please re-add it.`);
+             newCodes[acc.id] = 'Error';
         }
     }
     setCodes(newCodes);
