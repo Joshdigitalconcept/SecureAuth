@@ -7,7 +7,7 @@ import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccountsDialog } from '@/components/auth/export-accounts';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ThemeToggle } from '../theme-toggle';
+import { ThemeToggle } from '@/components/theme-toggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +19,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuPortal
 } from "@/components/ui/dropdown-menu";
-import { useTheme } from '../theme-provider';
+import { useTheme } from '@/components/theme-provider';
 import { useRouter } from 'next/navigation';
 
 interface AppHeaderProps {
