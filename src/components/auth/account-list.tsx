@@ -9,15 +9,28 @@ import { AddAccountDialog } from './add-account-dialog';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import { Input } from '../ui/input';
+import { AccountCategory } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+const allCategories: AccountCategory[] = ['Work', 'Finance', 'Social', 'Dev', 'Gaming', 'Other'];
 
 export function AccountList() {
   const { accounts, isLoading } = useTotp();
   const [isAddAccountOpen, setIsAddAccountOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState<AccountCategory | 'All'>('All');
 
-  const filteredAccounts = accounts.filter(account =>
-    account.issuer.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredAccounts = accounts
+    .filter(account =>
+      searchTerm === '' || account.issuer.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .filter(account =>
+      categoryFilter === 'All' || account.category === categoryFilter
+    );
+
+  const availableCategories = React.useMemo(() => 
+    allCategories.filter(cat => accounts.some(acc => acc.category === cat))
+  , [accounts]);
 
   if (isLoading) {
     return (
@@ -64,6 +77,31 @@ export function AccountList() {
           onChange={e => setSearchTerm(e.target.value)}
         />
       </div>
+      
+      {availableCategories.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+            <Button 
+                variant={categoryFilter === 'All' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setCategoryFilter('All')}
+                className="rounded-full"
+            >
+                All
+            </Button>
+            {availableCategories.map(cat => (
+                 <Button 
+                    key={cat}
+                    variant={categoryFilter === cat ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCategoryFilter(cat)}
+                    className="rounded-full"
+                >
+                    {cat}
+                </Button>
+            ))}
+        </div>
+      )}
+
       {filteredAccounts.length > 0 ? (
         <div className="space-y-4">
           {filteredAccounts.map(account => (
@@ -77,7 +115,7 @@ export function AccountList() {
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground">
-              Your search for "{searchTerm}" did not match any accounts.
+              Your search for "{searchTerm}" did not match any accounts in the "{categoryFilter}" category.
             </p>
           </CardContent>
         </Card>

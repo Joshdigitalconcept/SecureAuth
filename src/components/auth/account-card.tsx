@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import Link from 'next/link';
 import { useTotp } from '@/contexts/totp-context';
 import type { Account } from '@/lib/types';
 import { formatTotpCode, cn } from '@/lib/utils';
@@ -32,7 +33,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { EditAccountDialog } from './edit-account-dialog';
 import { usePrivacy } from '@/contexts/privacy-context';
-import { Badge } from '@/components/ui/badge';
 
 interface AccountCardProps {
   account: Account;
@@ -77,21 +77,21 @@ export function AccountCard({ account }: AccountCardProps) {
 
   const code = getAccountCode(account.id);
   
-  // Set initial state based on global setting
   React.useEffect(() => {
     setIsRevealed(!tapToReveal);
   }, [tapToReveal]);
 
-  // Auto-hide if revealed and tapToReveal is active
   React.useEffect(() => {
     if (isRevealed && tapToReveal) {
-      const timer = setTimeout(() => setIsRevealed(false), 30000); // 30 seconds
+      const timer = setTimeout(() => setIsRevealed(false), 30000);
       return () => clearTimeout(timer);
     }
   }, [isRevealed, tapToReveal]);
 
 
-  const handleCopy = () => {
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
     if (code && code !== 'Error') {
       navigator.clipboard.writeText(code.replace(/\s/g, ''));
       recordUsage(account.id);
@@ -111,7 +111,9 @@ export function AccountCard({ account }: AccountCardProps) {
     setIsDeleteDialogOpen(false);
   }
 
-  const handleRevealToggle = () => {
+  const handleRevealToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
     if (canBeRevealed) {
         if (!isRevealed) {
             recordUsage(account.id);
@@ -120,104 +122,100 @@ export function AccountCard({ account }: AccountCardProps) {
     }
   }
 
+  const handleDropdownSelect = (e: Event) => {
+      e.stopPropagation();
+      e.preventDefault();
+  }
+
   const displayName = hideAccountNames ? '••••••••••' : account.issuer;
   const displayCode = isRevealed ? formatTotpCode(code) : '••• •••';
   const canBeRevealed = tapToReveal && code !== 'Error';
 
   return (
-    <Card className="overflow-hidden shadow-lg transition-all hover:shadow-xl dark:bg-card">
-      <div className="flex items-stretch">
-        <div className="flex flex-1 flex-col p-6">
-          <div className="flex items-start gap-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
-              <AccountIcon issuer={account.issuer} hidden={hideAccountNames} />
+    <>
+      <Link href={`/account/${account.id}`} className="block transition-all hover:scale-[1.02]">
+        <Card className="overflow-hidden shadow-lg dark:bg-card">
+          <div className="flex items-stretch">
+            <div className="flex flex-1 flex-col p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
+                  <AccountIcon issuer={account.issuer} hidden={hideAccountNames} />
+                </div>
+                <div className="flex-1 overflow-hidden">
+                  <CardTitle className={cn("truncate text-xl font-semibold", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
+                      {displayName}
+                  </CardTitle>
+                </div>
+              </div>
+              <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
+                <div 
+                    className={cn("flex items-center gap-2", canBeRevealed && "cursor-pointer")}
+                    onClick={handleRevealToggle}
+                    role={canBeRevealed ? "button" : undefined}
+                    aria-label={isRevealed ? `Current code is ${formatTotpCode(code)}` : "Tap to reveal code"}
+                >
+                    <span
+                        className={cn(
+                            "font-mono text-4xl font-bold tracking-widest",
+                            isRevealed ? "text-primary" : "text-muted-foreground"
+                        )}
+                    >
+                        {displayCode}
+                    </span>
+                    {canBeRevealed && (
+                        isRevealed ? <EyeOff className="size-5 text-muted-foreground" /> : <Eye className="size-5 text-muted-foreground" />
+                    )}
+                </div>
+                <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
+                  <Copy className="size-5 text-muted-foreground" />
+                </Button>
+              </CardContent>
             </div>
-            <div className="flex-1 overflow-hidden">
-              <CardTitle className={cn("truncate text-xl font-semibold", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
-                  {displayName}
-              </CardTitle>
-               {!hideAccountNames && account.category && (
-                <Badge variant="secondary" className="mt-1.5 font-normal">
-                  {account.category}
-                </Badge>
-              )}
+            <div className="relative flex flex-col items-center justify-between border-l bg-muted/30 px-3 py-4">
+              <CountdownCircle progress={progress} />
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="More options" onClick={handleDropdownSelect}>
+                    <MoreVertical className="size-5 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onClick={handleDropdownSelect}>
+                  <DropdownMenuItem onSelect={() => setIsEditDialogOpen(true)}>
+                    <Pencil className="mr-2 size-4" />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    onSelect={() => setIsDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
-          <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
-            <div 
-                className={cn("flex items-center gap-2", canBeRevealed && "cursor-pointer")}
-                onClick={handleRevealToggle}
-                role={canBeRevealed ? "button" : undefined}
-                aria-label={isRevealed ? `Current code is ${formatTotpCode(code)}` : "Tap to reveal code"}
-            >
-                <span
-                    className={cn(
-                        "font-mono text-4xl font-bold tracking-widest",
-                        isRevealed ? "text-primary" : "text-muted-foreground"
-                    )}
-                >
-                    {displayCode}
-                </span>
-                {canBeRevealed && (
-                    isRevealed ? <EyeOff className="size-5 text-muted-foreground" /> : <Eye className="size-5 text-muted-foreground" />
-                )}
-            </div>
-            <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
-              <Copy className="size-5 text-muted-foreground" />
-            </Button>
-          </CardContent>
-        </div>
-        <div className="relative flex flex-col items-center justify-between border-l bg-muted/30 px-3 py-4">
-          <CountdownCircle progress={progress} />
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More options">
-                <MoreVertical className="size-5 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={(e) => {
-                  e.preventDefault();
-                  setIsEditDialogOpen(true);
-                }}
-              >
-                <Pencil className="mr-2 size-4" />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                onSelect={(e) => {
-                  e.preventDefault();
-                  setIsDeleteDialogOpen(true);
-                }}
-              >
-                <Trash2 className="mr-2 size-4" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        </Card>
+      </Link>
 
-          <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This action cannot be undone. This will permanently delete your
-                  account for <span className="font-semibold">{account.issuer}</span>.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-          <EditAccountDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} account={account} />
-        </div>
-      </div>
-    </Card>
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete your
+              account for <span className="font-semibold">{account.issuer}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <EditAccountDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} account={account} />
+    </>
   );
 }
