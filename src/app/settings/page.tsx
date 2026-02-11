@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTotp } from '@/contexts/totp-context';
+import { TotpProvider, useTotp } from '@/contexts/totp-context';
 import { useAuth } from '@/firebase';
 import {
   ArrowLeft,
@@ -15,11 +15,17 @@ import {
   UploadCloud,
   Laptop,
   AlertCircle,
-  Cog
+  Cog,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { useTheme } from '@/components/theme-provider';
 import {
   Dialog,
@@ -37,7 +43,13 @@ import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccountsDialog } from '@/components/auth/export-accounts';
 import { useRouter } from 'next/navigation';
 
-function UnlockVaultDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (open: boolean) => void }) {
+function UnlockVaultDialog({
+  isOpen,
+  onOpenChange,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { unlockVault, isUnlocking, vaultError } = useTotp();
   const [password, setPassword] = useState('');
 
@@ -45,7 +57,7 @@ function UnlockVaultDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOpenCh
     e.preventDefault();
     await unlockVault(password);
   };
-  
+
   React.useEffect(() => {
     if (isOpen) {
       setPassword('');
@@ -57,7 +69,9 @@ function UnlockVaultDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOpenCh
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Unlock Your Secure Vault</DialogTitle>
-          <DialogDescription>Enter your master password to decrypt your accounts.</DialogDescription>
+          <DialogDescription>
+            Enter your master password to decrypt your accounts.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
@@ -80,7 +94,11 @@ function UnlockVaultDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOpenCh
             </Alert>
           )}
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Cancel
+              </Button>
+            </DialogClose>
             <Button type="submit" disabled={isUnlocking}>
               {isUnlocking ? 'Unlocking...' : 'Unlock Vault'}
             </Button>
@@ -91,7 +109,7 @@ function UnlockVaultDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOpenCh
   );
 }
 
-export default function SettingsPage() {
+function SettingsPageContent() {
   const { isVaultLocked } = useTotp();
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
@@ -104,7 +122,7 @@ export default function SettingsPage() {
   const handleSignOut = () => {
     auth.signOut();
   };
-  
+
   React.useEffect(() => {
     if (!isVaultLocked && isUnlockDialogOpen) {
       setIsUnlockDialogOpen(false);
@@ -134,7 +152,9 @@ export default function SettingsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Security</CardTitle>
-                  <CardDescription>Your vault is locked. Unlock it to see your accounts.</CardDescription>
+                  <CardDescription>
+                    Your vault is locked. Unlock it to see your accounts.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   <div
@@ -155,7 +175,9 @@ export default function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Appearance</CardTitle>
-                <CardDescription>Customize the look and feel of the app.</CardDescription>
+                <CardDescription>
+                  Customize the look and feel of the app.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex justify-around rounded-lg bg-muted p-1">
@@ -187,31 +209,35 @@ export default function SettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Data Management</CardTitle>
-                <CardDescription>Export your encrypted accounts or import them from a backup.</CardDescription>
+                <CardDescription>
+                  Export your encrypted accounts or import them from a backup.
+                </CardDescription>
               </CardHeader>
               <CardContent className="divide-y divide-border p-0">
-                  <div
-                    className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent"
-                    onClick={() => setIsImportDialogOpen(true)}
-                    role="button"
-                  >
-                    <div className="flex items-center gap-4">
-                      <UploadCloud className="size-5 text-primary" />
-                      <span className="font-medium">Import from Backup</span>
-                    </div>
-                    <ChevronRight className="size-5 text-muted-foreground" />
+                <div
+                  className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent"
+                  onClick={() => setIsImportDialogOpen(true)}
+                  role="button"
+                >
+                  <div className="flex items-center gap-4">
+                    <UploadCloud className="size-5 text-primary" />
+                    <span className="font-medium">Import from Backup</span>
                   </div>
-                 <div
-                    className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent"
-                    onClick={() => setIsExportDialogOpen(true)}
-                    role="button"
-                  >
-                    <div className="flex items-center gap-4">
-                      <Download className="size-5 text-primary" />
-                      <span className="font-medium">Export Encrypted Backup</span>
-                    </div>
-                    <ChevronRight className="size-5 text-muted-foreground" />
+                  <ChevronRight className="size-5 text-muted-foreground" />
+                </div>
+                <div
+                  className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent"
+                  onClick={() => setIsExportDialogOpen(true)}
+                  role="button"
+                >
+                  <div className="flex items-center gap-4">
+                    <Download className="size-5 text-primary" />
+                    <span className="font-medium">
+                      Export Encrypted Backup
+                    </span>
                   </div>
+                  <ChevronRight className="size-5 text-muted-foreground" />
+                </div>
               </CardContent>
             </Card>
 
@@ -220,18 +246,26 @@ export default function SettingsPage() {
                 <CardTitle>Support</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                  <div className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent" onClick={() => router.push('/help')} role="button">
-                      <div className="flex items-center gap-4">
-                          <HelpCircle className="size-5 text-primary" />
-                          <span className="font-medium">Help Center</span>
-                      </div>
-                      <ChevronRight className="size-5 text-muted-foreground" />
+                <div
+                  className="flex cursor-pointer items-center justify-between p-4 transition-colors hover:bg-accent"
+                  onClick={() => router.push('/help')}
+                  role="button"
+                >
+                  <div className="flex items-center gap-4">
+                    <HelpCircle className="size-5 text-primary" />
+                    <span className="font-medium">Help Center</span>
                   </div>
+                  <ChevronRight className="size-5 text-muted-foreground" />
+                </div>
               </CardContent>
             </Card>
 
-            <div className="text-center pt-4">
-              <Button variant="link" className="text-destructive hover:text-destructive/80" onClick={handleSignOut}>
+            <div className="pt-4 text-center">
+              <Button
+                variant="link"
+                className="text-destructive hover:text-destructive/80"
+                onClick={handleSignOut}
+              >
                 <LogOut className="mr-2" />
                 Sign Out
               </Button>
@@ -239,9 +273,28 @@ export default function SettingsPage() {
           </div>
         </main>
       </div>
-      {isVaultLocked && <UnlockVaultDialog isOpen={isUnlockDialogOpen} onOpenChange={setIsUnlockDialogOpen} />}
-      <AddAccountDialog isOpen={isImportDialogOpen} onOpenChange={setIsImportDialogOpen} />
-      <ExportAccountsDialog isOpen={isExportDialogOpen} onOpenChange={setIsExportDialogOpen} />
+      {isVaultLocked && (
+        <UnlockVaultDialog
+          isOpen={isUnlockDialogOpen}
+          onOpenChange={setIsUnlockDialogOpen}
+        />
+      )}
+      <AddAccountDialog
+        isOpen={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+      />
+      <ExportAccountsDialog
+        isOpen={isExportDialogOpen}
+        onOpenChange={setIsExportDialogOpen}
+      />
     </>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <TotpProvider>
+      <SettingsPageContent />
+    </TotpProvider>
   );
 }
