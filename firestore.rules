@@ -5,14 +5,13 @@
  * accessible only by that user.
  *
  * Data Structure: All user-specific data is nested within a user-owned
- * document tree. The main path is `/users/{userId}/accounts/{accountId}`,
- * which means all authorization can be derived directly from the path without
- * needing to read other documents.
+ * document tree. The main path is `/users/{userId}/...`, which means all
+ * authorization can be derived directly from the path without needing to read
+ * other documents.
  *
  * Key Security Decisions:
- * - Strict Ownership: All operations (read, write, delete) on an account
- *   document are restricted to the user whose UID matches the `{userId}` in
- *   the path.
+ * - Strict Ownership: All operations (read, write, delete) on a user's data
+ *   are restricted to the user whose UID matches the `{userId}` in the path.
  * - No Public Data: There are no publicly readable collections. All data is
  *   considered private to its owner.
  * - No User Listing: The rules do not allow for listing documents in the
@@ -23,10 +22,6 @@
  * the `userId` required for authorization is always present in the path. This
  * results in fast, secure, and simple rules that do not require any costly
  * `get()` calls to other documents.
- *
- * Structural Segregation: This principle is not directly applicable, as all
- * account data is considered private, and there is no public/private state
- * for an account. The entire collection is secured as a private entity.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -97,14 +92,23 @@ service cloud.firestore {
      * @principle   Restricts access to a user's own data tree. Enforces strict ownership for all operations.
      */
     match /users/{userId}/accounts/{accountId} {
-      // READ: Only the owner can read their own account documents.
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-
-      // WRITE: Only the owner can create, update, or delete their own accounts.
+      allow get, list: if isOwner(userId);
       allow create: if isCreatingValidAccount(userId, accountId);
       allow update: if isExistingOwner(userId) && isUpdatingValidAccount();
       allow delete: if isExistingOwner(userId);
+    }
+    
+    /**
+     * @description Rules for a user's vault metadata. This document stores the
+     *              wrapped (encrypted) data encryption key. It is critical that
+     *              only the owner can read or write this document.
+     * @path        /users/{userId}/vault/{vaultId}
+     * @allow       (read, write) The owner of the vault.
+     * @deny        (any) Any other user.
+     * @principle   Strict ownership for sensitive cryptographic material.
+     */
+    match /users/{userId}/vault/{vaultId} {
+        allow read, write: if isOwner(userId);
     }
   }
 }

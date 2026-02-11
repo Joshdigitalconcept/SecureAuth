@@ -45,6 +45,30 @@
         "period",
         "issuer"
       ]
+    },
+    "VaultMetadata": {
+      "title": "Vault Metadata",
+      "type": "object",
+      "description": "Stores the encrypted Data Encryption Key (DEK) and parameters needed to unlock the user's vault.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Should be a singleton, e.g., 'metadata'."
+        },
+        "kekSalt": {
+          "type": "string",
+          "description": "The Base64-encoded salt used for deriving the Key Encryption Key (KEK) from the master password."
+        },
+        "dekIv": {
+          "type": "string",
+          "description": "The Base64-encoded initialization vector (IV) used for wrapping the Data Encryption Key (DEK)."
+        },
+        "wrappedDek": {
+          "type": "string",
+          "description": "The Base64-encoded, encrypted Data Encryption Key (DEK)."
+        }
+      },
+      "required": ["id", "kekSalt", "dekIv", "wrappedDek"]
     }
   },
   "auth": {
@@ -72,6 +96,16 @@
               "description": "The unique identifier for the account."
             }
           ]
+        }
+      },
+      {
+        "path": "/users/{userId}/vault/{vaultId}",
+        "definition": {
+          "entityName": "VaultMetadata",
+          "schema": {
+            "$ref": "#/backend/entities/VaultMetadata"
+          },
+          "description": "Stores the single metadata document for a user's vault, containing the wrapped encryption key."
         }
       }
     ],

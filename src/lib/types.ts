@@ -7,3 +7,10 @@ export type Account = {
   digits: 6 | 8;
   period: 30 | 60;
 };
+
+export type VaultMetadata = {
+  id: string;
+  kekSalt: string;
+  dekIv: string;
+  wrappedDek: string;
+};

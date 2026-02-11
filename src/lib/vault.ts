@@ -1,15 +1,18 @@
 'use client';
 
-// Utility to convert ArrayBuffer to Base64
+// --- Start of Utility Functions ---
 function toBase64(buffer: ArrayBuffer): string {
-    return btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(buffer))));
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
 }
 
-// Utility to convert Base64 to Uint8Array
 function fromBase64(base64String: string): Uint8Array {
-    if (!base64String) {
-        return new Uint8Array(0);
-    }
+    if (!base64String) return new Uint8Array(0);
     try {
         const binaryString = atob(base64String);
         const len = binaryString.length;
@@ -19,20 +22,19 @@ function fromBase64(base64String: string): Uint8Array {
         }
         return bytes;
     } catch (e) {
-        // If atob fails, it means the string is not valid Base64. This can happen with
-        // old, unencrypted data. Return an empty array, which causes the subsequent
-        // crypto operation to fail predictably.
         return new Uint8Array(0);
     }
 }
+// --- End of Utility Functions ---
+
 
 const KDF_ITERATIONS = 310000;
 
 /**
- * Derives a master encryption key from a user's password and a salt.
- * The salt should be unique and deterministic per user (e.g., user UID).
+ * Derives a Key Encryption Key (KEK) from a user's password and a salt.
+ * This key is used to wrap/unwrap the Data Encryption Key (DEK).
  */
-export async function deriveMasterKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+export async function deriveKek(password: string, salt: Uint8Array): Promise<CryptoKey> {
   const enc = new TextEncoder();
   const passwordBuffer = enc.encode(password);
   const keyMaterial = await crypto.subtle.importKey(
@@ -51,19 +53,63 @@ export async function deriveMasterKey(password: string, salt: Uint8Array): Promi
     },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
-    true, // The key is extractable, but we won't extract it.
-    ['encrypt', 'decrypt'] // Permissions for the derived key
+    true,
+    ['wrapKey', 'unwrapKey']
   );
 }
 
 /**
- * Encrypts a plaintext secret using the master key.
+ * Generates a new random Data Encryption Key (DEK).
+ * This key is used to encrypt/decrypt the actual secrets.
  */
-export async function encryptSecret(secret: string, masterKey: CryptoKey): Promise<{ iv: string; encryptedSecret: string }> {
+export async function generateDek(): Promise<CryptoKey> {
+    return crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 },
+        true,
+        ['encrypt', 'decrypt']
+    );
+}
+
+/**
+ * Encrypts (wraps) a DEK using the KEK.
+ */
+export async function wrapDek(dek: CryptoKey, kek: CryptoKey): Promise<{ iv: string; wrappedDek: string }> {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const wrappedKeyBuffer = await crypto.subtle.wrapKey(
+        'raw',
+        dek,
+        kek,
+        { name: 'AES-GCM', iv }
+    );
+    return {
+        iv: toBase64(iv),
+        wrappedDek: toBase64(wrappedKeyBuffer)
+    };
+}
+
+/**
+ * Decrypts (unwraps) a DEK using the KEK.
+ */
+export async function unwrapDek(wrappedDek: string, iv: string, kek: CryptoKey): Promise<CryptoKey> {
+    return crypto.subtle.unwrapKey(
+        'raw',
+        fromBase64(wrappedDek),
+        kek,
+        { name: 'AES-GCM', iv: fromBase64(iv) },
+        { name: 'AES-GCM', length: 256 },
+        true,
+        ['encrypt', 'decrypt']
+    );
+}
+
+/**
+ * Encrypts a plaintext secret using the Data Encryption Key (DEK).
+ */
+export async function encryptSecret(secret: string, dek: CryptoKey): Promise<{ iv: string; encryptedSecret: string }> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const enc = new TextEncoder();
     const encodedSecret = enc.encode(secret);
-    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, masterKey, encodedSecret);
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, dek, encodedSecret);
 
     return {
         iv: toBase64(iv),
@@ -72,14 +118,14 @@ export async function encryptSecret(secret: string, masterKey: CryptoKey): Promi
 }
 
 /**
- * Decrypts an encrypted secret using the master key. Returns null on failure.
+ * Decrypts an encrypted secret using the Data Encryption Key (DEK). Returns null on failure.
  */
-export async function decryptSecret(encryptedSecret: string, iv: string, masterKey: CryptoKey): Promise<string | null> {
+export async function decryptSecret(encryptedSecret: string, iv: string, dek: CryptoKey): Promise<string | null> {
     try {
         const decrypted = await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: fromBase64(iv || '') },
-            masterKey,
-            fromBase64(encryptedSecret || '')
+            { name: 'AES-GCM', iv: fromBase64(iv) },
+            dek,
+            fromBase64(encryptedSecret)
         );
         const dec = new TextDecoder();
         return dec.decode(decrypted);
