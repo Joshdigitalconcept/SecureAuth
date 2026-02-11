@@ -6,7 +6,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -31,7 +30,6 @@ import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
-
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
   secret: z
@@ -42,7 +40,11 @@ const formSchema = z.object({
     }),
 });
 
-function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }) {
+interface ImportTabProps {
+  onClose: () => void;
+}
+
+function ImportTab({ onClose }: ImportTabProps) {
     const { addAccount } = useTotp();
     const { toast } = useToast();
     const [password, setPassword] = useState('');
@@ -82,7 +84,7 @@ function ImportTab({ setDialogOpen }: { setDialogOpen: (open: boolean) => void }
                     title: 'Import Successful',
                     description: `Imported ${importedCount} account(s).`,
                 });
-                setDialogOpen(false);
+                onClose();
             } catch (error: any) {
                 toast({
                     variant: 'destructive',
@@ -181,9 +183,12 @@ function ScanTab() {
   );
 }
 
+interface AddAccountDialogProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
 
-export function AddAccountDialog({ children }: { children: React.ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false);
+export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps) {
   const [activeTab, setActiveTab] = useState("scan");
   const { addAccount } = useTotp();
   const { toast } = useToast();
@@ -202,13 +207,12 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
       title: "Account Added",
       description: `Successfully added ${values.issuer}.`,
     });
-    setIsOpen(false);
+    onOpenChange(false);
     form.reset();
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add Account</DialogTitle>
@@ -226,7 +230,7 @@ export function AddAccountDialog({ children }: { children: React.ReactNode }) {
             {isOpen && activeTab === 'scan' ? <ScanTab /> : null}
           </TabsContent>
           <TabsContent value="import">
-            <ImportTab setDialogOpen={setIsOpen} />
+            <ImportTab onClose={() => onOpenChange(false)} />
           </TabsContent>
           <TabsContent value="manual">
             <Form {...form}>

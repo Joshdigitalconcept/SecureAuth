@@ -1,5 +1,6 @@
 "use client";
 
+import React from 'react';
 import { useTotp } from '@/contexts/totp-context';
 import { AccountCard } from './account-card';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -10,6 +11,7 @@ import { Skeleton } from '../ui/skeleton';
 
 export function AccountList() {
   const { accounts, isLoading } = useTotp();
+  const [isAddAccountOpen, setIsAddAccountOpen] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -35,9 +37,8 @@ export function AccountList() {
             <p className="mb-4 text-muted-foreground">
               Add your first account to get started.
             </p>
-            <AddAccountDialog>
-                <Button>Add Account</Button>
-            </AddAccountDialog>
+            <Button onClick={() => setIsAddAccountOpen(true)}>Add Account</Button>
+            <AddAccountDialog isOpen={isAddAccountOpen} onOpenChange={setIsAddAccountOpen} />
           </CardContent>
         </Card>
       </div>
