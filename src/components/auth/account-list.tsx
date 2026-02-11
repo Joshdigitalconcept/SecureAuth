@@ -4,18 +4,25 @@ import React from 'react';
 import { useTotp } from '@/contexts/totp-context';
 import { AccountCard } from './account-card';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Search } from 'lucide-react';
 import { AddAccountDialog } from './add-account-dialog';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
+import { Input } from '../ui/input';
 
 export function AccountList() {
   const { accounts, isLoading } = useTotp();
   const [isAddAccountOpen, setIsAddAccountOpen] = React.useState(false);
+  const [searchTerm, setSearchTerm] = React.useState('');
+
+  const filteredAccounts = accounts.filter(account =>
+    account.issuer.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   if (isLoading) {
     return (
       <div className="container mx-auto max-w-lg space-y-4">
+        <Skeleton className="mb-4 h-10 w-full" />
         <Skeleton className="h-[152px] w-full rounded-lg" />
         <Skeleton className="h-[152px] w-full rounded-lg" />
         <Skeleton className="h-[152px] w-full rounded-lg" />
@@ -47,9 +54,34 @@ export function AccountList() {
 
   return (
     <div className="container mx-auto max-w-lg space-y-4">
-      {accounts.map(account => (
-        <AccountCard key={account.id} account={account} />
-      ))}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search accounts..."
+          className="w-full pl-10"
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+        />
+      </div>
+      {filteredAccounts.length > 0 ? (
+        <div className="space-y-4">
+          {filteredAccounts.map(account => (
+            <AccountCard key={account.id} account={account} />
+          ))}
+        </div>
+      ) : (
+        <Card className="text-center">
+          <CardHeader>
+            <CardTitle>No Results Found</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Your search for "{searchTerm}" did not match any accounts.
+            </p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
