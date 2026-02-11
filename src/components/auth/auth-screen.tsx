@@ -120,8 +120,11 @@ export function AuthScreen() {
   const handlePasswordReset = async (values: ResetFormData) => {
     try {
       const actionCodeSettings = {
-        url: `${window.location.origin}/action`,
-        handleCodeInApp: true,
+        // URL to redirect to after password reset is complete.
+        // The user will land on the home page.
+        url: `${window.location.origin}/`,
+        // Let Firebase handle the password reset UI.
+        handleCodeInApp: false,
       };
       await sendPasswordResetEmail(auth, values.email, actionCodeSettings);
     } catch (error: any) {
