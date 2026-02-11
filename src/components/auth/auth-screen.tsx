@@ -120,7 +120,7 @@ export function AuthScreen() {
   const handlePasswordReset = async (values: ResetFormData) => {
     try {
       const actionCodeSettings = {
-        url: 'https://jsecureauth.vercel.app/action',
+        url: `${window.location.origin}/action`,
         handleCodeInApp: true,
       };
       await sendPasswordResetEmail(auth, values.email, actionCodeSettings);
