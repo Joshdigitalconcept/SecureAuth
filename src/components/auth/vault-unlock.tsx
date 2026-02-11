@@ -8,15 +8,21 @@ import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import Image from 'next/image';
-import { Info } from 'lucide-react';
+import { Info, LogOut } from 'lucide-react';
+import { useAuth } from '@/firebase';
 
 export function VaultUnlock() {
     const { unlockVault, isUnlocking, vaultError } = useTotp();
     const [password, setPassword] = useState('');
+    const auth = useAuth();
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         unlockVault(password);
+    };
+
+    const handleSignOut = () => {
+        auth.signOut();
     };
 
     return (
@@ -59,13 +65,21 @@ export function VaultUnlock() {
                         {vaultError && (
                             <Alert variant="destructive">
                                 <AlertTitle>Unlock Failed</AlertTitle>
-                                <AlertDescription>{vaultError}</AlertDescription>
+                                <AlertDescription>
+                                    {vaultError} If you've forgotten your password, your encrypted data cannot be recovered. You can sign out to start over.
+                                </AlertDescription>
                             </Alert>
                         )}
                         <Button type="submit" className="w-full" disabled={isUnlocking}>
                             {isUnlocking ? 'Unlocking...' : 'Unlock Vault'}
                         </Button>
                     </form>
+                    <div className="mt-4 flex justify-center">
+                        <Button variant="link" className="text-muted-foreground" onClick={handleSignOut}>
+                            <LogOut className="mr-2 size-4" />
+                            Sign Out
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>
