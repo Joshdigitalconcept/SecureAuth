@@ -1,141 +1,141 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import { useTotp } from '@/contexts/totp-context';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React from 'react';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, CheckCircle2, Shield, Users, DatabaseZap, Clock } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { LogOut, Plus, HelpCircle, Download, Menu, Sun, Moon, Laptop, Cog } from 'lucide-react';
+import { AddAccountDialog } from '@/components/auth/add-account-dialog';
+import { ExportAccountsDialog } from '@/components/auth/export-accounts';
+import Link from 'next/link';
+import Image from 'next/image';
+import { ThemeToggle } from '../theme-toggle';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal
+} from "@/components/ui/dropdown-menu";
+import { useTheme } from '../theme-provider';
 import { useRouter } from 'next/navigation';
 
-const HIGH_RISK_KEYWORDS = [
-  'google', 'github', 'amazon', 'aws', 'microsoft', 'apple', 'facebook', 
-  'twitter', 'instagram', 'linkedin', 'paypal', 'stripe', 'coinbase', 
-  'binance', 'bank', 'capital one', 'chase', 'wells fargo', 'citibank', 
-  'npm', 'vercel', 'netlify', 'digitalocean', 'cloudflare'
-];
-
-function isHighRisk(issuer: string): boolean {
-  const lowerIssuer = issuer.toLowerCase();
-  return HIGH_RISK_KEYWORDS.some(keyword => lowerIssuer.includes(keyword));
+interface AppHeaderProps {
+  onSignOut: () => void;
 }
 
-export function SecurityDashboard() {
-  const { accounts, isVaultLocked } = useTotp();
-  const [lastBackupDate, setLastBackupDate] = useState<string | null>(null);
+export function AppHeader({ onSignOut }: AppHeaderProps) {
+  const [isAddAccountOpen, setIsAddAccountOpen] = React.useState(false);
+  const [isExportDialogOpen, setIsExportDialogOpen] = React.useState(false);
+  const { setTheme } = useTheme();
   const router = useRouter();
 
-  useEffect(() => {
-    // This runs only on the client, where localStorage is available.
-    const storedDate = localStorage.getItem('lastBackupDate');
-    setLastBackupDate(storedDate);
-  }, []);
-
-  const totalAccounts = accounts.length;
-  const highRiskAccounts = accounts.filter(acc => isHighRisk(acc.issuer)).length;
-
-  const renderBackupStatus = () => {
-    if (isVaultLocked) {
-      return (
-         <div className="flex items-center gap-2">
-            <AlertCircle className="size-5 text-yellow-500" />
-            <span className="font-medium">Unlock vault to check</span>
-        </div>
-      );
-    }
-    if (!lastBackupDate) {
-      return (
-        <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-                <AlertCircle className="size-5 text-destructive" />
-                <span className="font-medium text-destructive">Never backed up</span>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => router.push('/settings')}>Back Up Now</Button>
-        </div>
-      );
-    }
-    return (
-        <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-5 text-green-600" />
-                <span className="font-medium">
-                    Last backup: {formatDistanceToNow(new Date(lastBackupDate), { addSuffix: true })}
-                </span>
-            </div>
-             <Button size="sm" variant="outline" onClick={() => router.push('/settings')}>Create New</Button>
-        </div>
-    );
-  };
-  
-  const renderVaultStatus = () => {
-      if (isVaultLocked) {
-          return (
-             <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <AlertCircle className="size-5 text-destructive" />
-                    <span className="font-medium text-destructive">Vault Locked</span>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => router.push('/settings')}>Unlock</Button>
-             </div>
-          );
-      }
-      return (
-         <div className="flex items-center gap-2">
-            <CheckCircle2 className="size-5 text-green-600" />
-            <span className="font-medium">Vault Unlocked & Secure</span>
-        </div>
-      );
-  }
-
   return (
-    <div className="container mx-auto max-w-lg space-y-6">
-        <Card>
-            <CardHeader>
-                <CardTitle>Security Health</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="flex items-center justify-between rounded-lg border p-4">
-                    <div className="flex items-center gap-3">
-                        <Shield className="size-6 text-primary" />
-                        <p className="font-semibold">Device Protection</p>
-                    </div>
-                    {renderVaultStatus()}
-                </div>
-                 <div className="flex items-center justify-between rounded-lg border p-4">
-                    <div className="flex items-center gap-3">
-                        <Clock className="size-6 text-primary" />
-                        <p className="font-semibold">Backup Status</p>
-                    </div>
-                    {renderBackupStatus()}
-                </div>
-            </CardContent>
-        </Card>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Accounts</CardTitle>
-            <Users className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalAccounts}</div>
-            <p className="text-xs text-muted-foreground">
-              accounts currently in your vault
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">High-Risk Accounts</CardTitle>
-            <DatabaseZap className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{highRiskAccounts}</div>
-            <p className="text-xs text-muted-foreground">
-              e.g., banking, email, cloud services
-            </p>
-          </CardContent>
-        </Card>
+    <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur-sm">
+      <div className="container mx-auto flex max-w-lg items-center justify-between p-4">
+        <div className="flex items-center gap-3">
+          <Image src="/logo.png" alt="Secure Authenticator Logo" width={32} height={32} />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Secure Authenticator
+          </h1>
+        </div>
+
+        <div className="flex items-center">
+          {/* Desktop Nav */}
+          <div className="hidden md:flex items-center">
+             <Button variant="ghost" size="icon" aria-label="Add new account" onClick={() => setIsAddAccountOpen(true)}>
+              <Plus className="size-5" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Export accounts" onClick={() => setIsExportDialogOpen(true)}>
+              <Download className="size-5" />
+            </Button>
+             <Button asChild variant="ghost" size="icon" aria-label="Settings">
+              <Link href="/settings">
+                <Cog className="size-5" />
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="icon" aria-label="Help">
+              <Link href="/help">
+                <HelpCircle className="size-5" />
+              </Link>
+            </Button>
+            <ThemeToggle />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onSignOut}
+              aria-label="Sign out"
+            >
+              <LogOut className="size-5" />
+            </Button>
+          </div>
+
+          {/* Mobile Nav */}
+          <div className="md:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="size-5" />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setIsAddAccountOpen(true)}>
+                  <Plus className="mr-2 size-4" />
+                  <span>Add Account</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setIsExportDialogOpen(true)}>
+                  <Download className="mr-2 size-4" />
+                  <span>Export Accounts</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                 <DropdownMenuItem onSelect={() => router.push('/settings')}>
+                  <Cog className="mr-2 size-4" />
+                  <span>Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => router.push('/help')}>
+                  <HelpCircle className="mr-2 size-4" />
+                  <span>Help</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                        <Sun className="mr-2 h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                        <Moon className="absolute mr-2 h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                        <span>Toggle Theme</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                            <DropdownMenuItem onClick={() => setTheme('light')}>
+                                <Sun className="mr-2 size-4" />
+                                <span>Light</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setTheme('dark')}>
+                                <Moon className="mr-2 size-4" />
+                                <span>Dark</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setTheme('system')}>
+                                <Laptop className="mr-2 size-4" />
+                                <span>System</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onSignOut}>
+                  <LogOut className="mr-2 size-4" />
+                  <span>Sign Out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+        </div>
+        <AddAccountDialog isOpen={isAddAccountOpen} onOpenChange={setIsAddAccountOpen} />
+        <ExportAccountsDialog isOpen={isExportDialogOpen} onOpenChange={setIsExportDialogOpen} />
       </div>
-    </div>
+    </header>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { TotpProvider } from '@/contexts/totp-context';
 import { MainApp } from '@/components/auth/main-app';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser, useAuth } from '@/firebase';
@@ -38,9 +37,5 @@ export function SecureAuthenticatorApp() {
     );
   }
 
-  return (
-    <TotpProvider>
-      {!user ? <AuthScreen /> : <MainApp onSignOut={handleSignOut} />}
-    </TotpProvider>
-  );
+  return !user ? <AuthScreen /> : <MainApp onSignOut={handleSignOut} />;
 }

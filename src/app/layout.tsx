@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { ThemeProvider } from '@/components/theme-provider';
+import { TotpProvider } from '@/contexts/totp-context';
 
 export const metadata: Metadata = {
   title: 'Secure Authenticator',
@@ -30,8 +31,10 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <ThemeProvider defaultTheme="system" storageKey="ui-theme">
           <FirebaseClientProvider>
-            {children}
-            <Toaster />
+            <TotpProvider>
+              {children}
+              <Toaster />
+            </TotpProvider>
           </FirebaseClientProvider>
         </ThemeProvider>
       </body>

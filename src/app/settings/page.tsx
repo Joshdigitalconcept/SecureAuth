@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { TotpProvider, useTotp } from '@/contexts/totp-context';
+import { useTotp } from '@/contexts/totp-context';
 import { useAuth } from '@/firebase';
 import {
   ArrowLeft,
@@ -109,7 +109,7 @@ function UnlockVaultDialog({
   );
 }
 
-function SettingsPageContent() {
+export default function SettingsPage() {
   const { isVaultLocked } = useTotp();
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
@@ -288,13 +288,5 @@ function SettingsPageContent() {
         onOpenChange={setIsExportDialogOpen}
       />
     </>
-  );
-}
-
-export default function SettingsPage() {
-  return (
-    <TotpProvider>
-      <SettingsPageContent />
-    </TotpProvider>
   );
 }
