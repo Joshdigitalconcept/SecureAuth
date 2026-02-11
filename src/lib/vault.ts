@@ -7,7 +7,23 @@ function toBase64(buffer: ArrayBuffer): string {
 
 // Utility to convert Base64 to Uint8Array
 function fromBase64(base64String: string): Uint8Array {
-    return Uint8Array.from(atob(base64String), c => c.charCodeAt(0));
+    if (!base64String) {
+        return new Uint8Array(0);
+    }
+    try {
+        const binaryString = atob(base64String);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes;
+    } catch (e) {
+        // If atob fails, it means the string is not valid Base64. This can happen with
+        // old, unencrypted data. Return an empty array, which causes the subsequent
+        // crypto operation to fail predictably.
+        return new Uint8Array(0);
+    }
 }
 
 const KDF_ITERATIONS = 310000;
@@ -60,9 +76,9 @@ export async function encryptSecret(secret: string, masterKey: CryptoKey): Promi
  */
 export async function decryptSecret(encryptedSecret: string, iv: string, masterKey: CryptoKey): Promise<string> {
     const decrypted = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: fromBase64(iv) },
+        { name: 'AES-GCM', iv: fromBase64(iv || '') },
         masterKey,
-        fromBase64(encryptedSecret)
+        fromBase64(encryptedSecret || '')
     );
     const dec = new TextDecoder();
     return dec.decode(decrypted);
