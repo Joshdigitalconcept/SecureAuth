@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/firebase';
 import {
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
@@ -14,6 +15,15 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -50,14 +60,20 @@ const signUpSchema = z
     path: ['confirmPassword'],
   });
 
+const resetSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+});
+
 type SignInFormData = z.infer<typeof signInSchema>;
 type SignUpFormData = z.infer<typeof signUpSchema>;
+type ResetFormData = z.infer<typeof resetSchema>;
 
 export function AuthScreen() {
   const auth = useAuth();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
   const signInForm = useForm<SignInFormData>({
     resolver: zodResolver(signInSchema),
@@ -67,6 +83,11 @@ export function AuthScreen() {
   const signUpForm = useForm<SignUpFormData>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { email: '', password: '', confirmPassword: '' },
+  });
+  
+  const resetForm = useForm<ResetFormData>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { email: '' },
   });
 
   const handleSignUp = async (values: SignUpFormData) => {
@@ -93,6 +114,24 @@ export function AuthScreen() {
         title: 'Sign In Failed',
         description: 'Invalid email or password. Please try again.',
       });
+    }
+  };
+
+  const handlePasswordReset = async (values: ResetFormData) => {
+    try {
+      await sendPasswordResetEmail(auth, values.email);
+    } catch (error: any) {
+        // We catch the error but don't show specific details to the user
+        // to prevent email enumeration attacks.
+        console.error("Password reset error:", error);
+    } finally {
+        // Always show the same generic message.
+        toast({
+            title: 'Check your email',
+            description: 'If an account with that email exists, we have sent a password reset link.',
+        });
+        setIsResetDialogOpen(false);
+        resetForm.reset();
     }
   };
 
@@ -174,6 +213,16 @@ export function AuthScreen() {
                       </FormItem>
                     )}
                   />
+                   <div className="flex justify-end">
+                      <Button
+                          type="button"
+                          variant="link"
+                          className="p-0 h-auto font-normal text-sm"
+                          onClick={() => setIsResetDialogOpen(true)}
+                      >
+                          Forgot your password?
+                      </Button>
+                  </div>
                   <Button type="submit" className="w-full">
                     Sign In
                   </Button>
@@ -260,6 +309,44 @@ export function AuthScreen() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+          <DialogContent>
+              <DialogHeader>
+                  <DialogTitle>Reset Your Password</DialogTitle>
+                  <DialogDescription>
+                      Enter your email address and we will send you a link to reset your password.
+                  </DialogDescription>
+              </DialogHeader>
+              <Form {...resetForm}>
+                  <form onSubmit={resetForm.handleSubmit(handlePasswordReset)} className="space-y-4 pt-4">
+                      <FormField
+                          control={resetForm.control}
+                          name="email"
+                          render={({ field }) => (
+                              <FormItem>
+                                  <FormLabel>Email</FormLabel>
+                                  <FormControl>
+                                      <Input
+                                          type="email"
+                                          placeholder="you@example.com"
+                                          {...field}
+                                      />
+                                  </FormControl>
+                                  <FormMessage />
+                              </FormItem>
+                          )}
+                      />
+                      <DialogFooter>
+                          <DialogClose asChild>
+                              <Button type="button" variant="outline">Cancel</Button>
+                          </DialogClose>
+                          <Button type="submit">Send Reset Link</Button>
+                      </DialogFooter>
+                  </form>
+              </Form>
+          </DialogContent>
+      </Dialog>
     </div>
   );
 }
