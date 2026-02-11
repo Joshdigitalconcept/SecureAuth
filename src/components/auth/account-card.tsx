@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Copy, KeyRound, MoreVertical, Trash2, Edit } from 'lucide-react';
+import { Copy, KeyRound, MoreVertical, Trash2 } from 'lucide-react';
 import { CountdownCircle } from './countdown-circle';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -31,7 +31,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { EditAccountDialog } from './edit-account-dialog';
 
 interface AccountCardProps {
   account: Account;
@@ -65,7 +64,6 @@ const AccountIcon = ({ issuer }: { issuer: string }) => {
 export function AccountCard({ account }: AccountCardProps) {
   const { getAccountCode, progress, deleteAccount } = useTotp();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
-  const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const { toast } = useToast();
 
   const code = getAccountCode(account.id);
@@ -84,7 +82,7 @@ export function AccountCard({ account }: AccountCardProps) {
     deleteAccount(account.id);
     toast({
         title: 'Account Deleted',
-        description: `The account ${account.issuer} (${account.accountName}) has been removed.`,
+        description: `The account for ${account.issuer} has been removed.`,
     });
     setIsDeleteDialogOpen(false);
   }
@@ -100,7 +98,6 @@ export function AccountCard({ account }: AccountCardProps) {
               </div>
               <div>
                 <CardTitle className="text-lg sm:text-xl">{account.issuer}</CardTitle>
-                <CardDescription>{account.accountName}</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -126,10 +123,6 @@ export function AccountCard({ account }: AccountCardProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setIsEditDialogOpen(true)}>
-                <Edit className="mr-2 size-4" />
-                Edit
-              </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                 onSelect={(e) => {
@@ -149,7 +142,7 @@ export function AccountCard({ account }: AccountCardProps) {
                 <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete your
-                  account for <span className="font-semibold">{account.issuer} ({account.accountName})</span>.
+                  account for <span className="font-semibold">{account.issuer}</span>.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -160,8 +153,6 @@ export function AccountCard({ account }: AccountCardProps) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          
-          <EditAccountDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} account={account} />
         </div>
       </div>
     </Card>

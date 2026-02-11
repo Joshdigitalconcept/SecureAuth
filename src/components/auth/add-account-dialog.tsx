@@ -158,7 +158,6 @@ function ScanTab({ onClose }: ScanTabProps) {
       const otp = URI.parse(uri);
       addAccount({
         issuer: otp.issuer,
-        accountName: otp.label,
         secret: otp.secret.base32,
         algorithm: otp.algorithm as any,
         digits: otp.digits,
@@ -166,7 +165,7 @@ function ScanTab({ onClose }: ScanTabProps) {
       });
       toast({
         title: "Account Added via QR",
-        description: `Successfully added ${otp.issuer} (${otp.label}).`,
+        description: `Successfully added account for ${otp.issuer}.`,
       });
       onClose();
     } catch (e) {

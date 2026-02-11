@@ -14,7 +14,6 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import {
   setDocumentNonBlocking,
   deleteDocumentNonBlocking,
-  updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
 import { TOTP } from 'otpauth';
 
@@ -24,7 +23,6 @@ interface TotpContextType {
   accounts: Account[];
   addAccount: (accountData: Partial<Omit<Account, 'id'>>) => void;
   deleteAccount: (accountId: string) => void;
-  updateAccount: (accountId: string, accountData: Partial<Account>) => void;
   getAccountCode: (accountId: string) => string | undefined;
   progress: number;
   isLoading: boolean;
@@ -58,7 +56,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       try {
         const totp = new TOTP({
           issuer: acc.issuer,
-          label: acc.accountName,
+          label: acc.issuer,
           algorithm: acc.algorithm || 'SHA1',
           digits: acc.digits || 6,
           period: acc.period || 30,
@@ -105,7 +103,6 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       const newAccount: Omit<Account, 'id'> = {
         issuer: accountData.issuer,
         secret: accountData.secret,
-        accountName: accountData.accountName || user.email || 'No email',
         algorithm: accountData.algorithm || 'SHA1',
         digits: accountData.digits || 6,
         period: accountData.period || 30,
@@ -127,15 +124,6 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     },
     [user, firestore]
   );
-  
-  const updateAccount = useCallback(
-    (accountId: string, accountData: Partial<Account>) => {
-      if (!user || !firestore) return;
-      const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
-      updateDocumentNonBlocking(docRef, accountData);
-    },
-    [user, firestore]
-  );
 
   const getAccountCode = (accountId: string) => codes[accountId];
 
@@ -143,7 +131,6 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     accounts: accounts || [],
     addAccount,
     deleteAccount,
-    updateAccount,
     getAccountCode,
     progress,
     isLoading,

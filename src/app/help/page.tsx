@@ -6,7 +6,7 @@ import {
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Download, Edit, HardDriveUpload, HelpCircle, QrCode, Trash2, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Download, HardDriveUpload, HelpCircle, QrCode, Trash2, UploadCloud } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -72,17 +72,9 @@ export default function HelpPage() {
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="item-4">
-                  <AccordionTrigger>How do I edit or delete an account?</AccordionTrigger>
+                  <AccordionTrigger>How do I delete an account?</AccordionTrigger>
                   <AccordionContent>
-                    On each account card, click the three-dots icon to open a menu.
-                    <ul className="list-disc space-y-2 pl-6 mt-2">
-                        <li>
-                            <strong className="flex items-center gap-2"><Edit /> Edit:</strong> This allows you to change the account name (e.g., 'work-email@google.com') to help you better identify it.
-                        </li>
-                         <li>
-                            <strong className="flex items-center gap-2"><Trash2 /> Delete:</strong> This will permanently remove the account from your list. This action cannot be undone.
-                        </li>
-                    </ul>
+                    On each account card, click the three-dots icon to open a menu, then select <strong className="inline-flex items-center gap-1"><Trash2 className="inline-block size-4" /> Delete</strong>. This will permanently remove the account from your list. This action cannot be undone.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>

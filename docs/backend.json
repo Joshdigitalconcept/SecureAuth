@@ -10,10 +10,6 @@
           "type": "string",
           "description": "Unique identifier for the Account entity."
         },
-        "accountName": {
-          "type": "string",
-          "description": "The name of the account, as displayed to the user. This is typically the user's email address for that service."
-        },
         "secret": {
           "type": "string",
           "description": "The secret key used to generate TOTP codes for this account. This should be securely stored."
@@ -38,7 +34,6 @@
       },
       "required": [
         "id",
-        "accountName",
         "secret",
         "algorithm",
         "digits",
