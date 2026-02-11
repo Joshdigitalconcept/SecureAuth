@@ -95,21 +95,25 @@ export async function unwrapDek(wrappedDek: string, iv: string, kek: CryptoKey):
     const ivBytes = fromBase64(iv);
     const wrappedDekBytes = fromBase64(wrappedDek);
 
-    // Defensive check: A valid GCM IV is 12 bytes. An empty DEK is also invalid.
     if (ivBytes.length !== 12 || wrappedDekBytes.length === 0) {
-        // Throwing a specific error helps differentiate from a failed decryption due to wrong password.
         throw new Error("Corrupted vault data: Invalid IV or wrapped key format.");
     }
     
-    return crypto.subtle.unwrapKey(
-        'raw',
-        wrappedDekBytes,
-        kek,
-        { name: 'AES-GCM', iv: ivBytes },
-        { name: 'AES-GCM', length: 256 },
-        true,
-        ['encrypt', 'decrypt']
-    );
+    try {
+        return await crypto.subtle.unwrapKey(
+            'raw',
+            wrappedDekBytes,
+            kek,
+            { name: 'AES-GCM', iv: ivBytes },
+            { name: 'AES-GCM', length: 256 },
+            true,
+            ['encrypt', 'decrypt']
+        );
+    } catch (e) {
+        // This error is almost always due to an incorrect password leading to a failed GCM tag check.
+        // Re-throw with a clearer message.
+        throw new Error("Invalid password or corrupted vault.");
+    }
 }
 
 /**
@@ -135,8 +139,6 @@ export async function decryptSecret(encryptedSecret: string, iv: string, dek: Cr
         const ivBytes = fromBase64(iv);
         const secretBytes = fromBase64(encryptedSecret);
 
-        // A GCM IV must be 12 bytes. Ciphertext for GCM includes a 16-byte auth tag,
-        // so it cannot be empty. These checks prevent crashes on old/corrupted data.
         if (ivBytes.length !== 12 || secretBytes.length < 16) {
             console.error("Invalid IV or encrypted secret format for decryption. Skipping.");
             return null;
@@ -151,7 +153,7 @@ export async function decryptSecret(encryptedSecret: string, iv: string, dek: Cr
         return dec.decode(decrypted);
     } catch (e) {
         // This catch is a fallback for any other unexpected crypto errors.
-        console.error("Decryption failed:", e);
+        console.error(`Decryption failed for an account:`, e);
         return null;
     }
 }
