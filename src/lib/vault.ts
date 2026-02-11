@@ -22,6 +22,7 @@ function fromBase64(base64String: string): Uint8Array {
         }
         return bytes;
     } catch (e) {
+        // Return empty array if the string is not valid base64
         return new Uint8Array(0);
     }
 }
@@ -91,11 +92,20 @@ export async function wrapDek(dek: CryptoKey, kek: CryptoKey): Promise<{ iv: str
  * Decrypts (unwraps) a DEK using the KEK.
  */
 export async function unwrapDek(wrappedDek: string, iv: string, kek: CryptoKey): Promise<CryptoKey> {
+    const ivBytes = fromBase64(iv);
+    const wrappedDekBytes = fromBase64(wrappedDek);
+
+    // Defensive check: A valid GCM IV is 12 bytes. An empty DEK is also invalid.
+    if (ivBytes.length !== 12 || wrappedDekBytes.length === 0) {
+        // Throwing a specific error helps differentiate from a failed decryption due to wrong password.
+        throw new Error("Corrupted vault data: Invalid IV or wrapped key format.");
+    }
+    
     return crypto.subtle.unwrapKey(
         'raw',
-        fromBase64(wrappedDek),
+        wrappedDekBytes,
         kek,
-        { name: 'AES-GCM', iv: fromBase64(iv) },
+        { name: 'AES-GCM', iv: ivBytes },
         { name: 'AES-GCM', length: 256 },
         true,
         ['encrypt', 'decrypt']
@@ -122,14 +132,25 @@ export async function encryptSecret(secret: string, dek: CryptoKey): Promise<{ i
  */
 export async function decryptSecret(encryptedSecret: string, iv: string, dek: CryptoKey): Promise<string | null> {
     try {
+        const ivBytes = fromBase64(iv);
+        const secretBytes = fromBase64(encryptedSecret);
+
+        // A GCM IV must be 12 bytes. Ciphertext for GCM includes a 16-byte auth tag,
+        // so it cannot be empty. These checks prevent crashes on old/corrupted data.
+        if (ivBytes.length !== 12 || secretBytes.length < 16) {
+            console.error("Invalid IV or encrypted secret format for decryption. Skipping.");
+            return null;
+        }
+
         const decrypted = await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: fromBase64(iv) },
+            { name: 'AES-GCM', iv: ivBytes },
             dek,
-            fromBase64(encryptedSecret)
+            secretBytes
         );
         const dec = new TextDecoder();
         return dec.decode(decrypted);
     } catch (e) {
+        // This catch is a fallback for any other unexpected crypto errors.
         console.error("Decryption failed:", e);
         return null;
     }
