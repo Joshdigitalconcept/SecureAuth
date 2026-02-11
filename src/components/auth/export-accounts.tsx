@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
   DialogClose
 } from '@/components/ui/dialog';
@@ -41,6 +40,7 @@ export function ExportAccounts() {
         title: 'No Accounts to Export',
         description: 'Add an account before exporting.',
       });
+      setIsOpen(false);
       return;
     }
 
@@ -75,38 +75,38 @@ export function ExportAccounts() {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Export accounts">
-          <Download className="size-5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Export Encrypted Backup</DialogTitle>
-          <DialogDescription>
-            Create a secure, password-protected backup file of your accounts.
-            Keep this password safe; it's required to restore your accounts.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2 py-4">
-            <Label htmlFor="export-password">Backup Password</Label>
-            <Input
-                id="export-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter a strong password"
-            />
-             <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
-        </div>
-        <DialogFooter>
-            <DialogClose asChild>
-                <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button onClick={handleExport}>Export</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button variant="ghost" size="icon" aria-label="Export accounts" onClick={() => setIsOpen(true)}>
+        <Download className="size-5" />
+      </Button>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Export Encrypted Backup</DialogTitle>
+            <DialogDescription>
+              Create a secure, password-protected backup file of your accounts.
+              Keep this password safe; it's required to restore your accounts.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+              <Label htmlFor="export-password">Backup Password</Label>
+              <Input
+                  id="export-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter a strong password"
+              />
+              <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
+          </div>
+          <DialogFooter>
+              <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button onClick={handleExport}>Export</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
