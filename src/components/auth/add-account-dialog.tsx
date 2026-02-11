@@ -22,14 +22,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare } from 'lucide-react';
+import { QrCode, HardDriveUpload, Camera, UploadCloud, ScreenShare, KeyRound } from 'lucide-react';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { decryptData } from '@/lib/crypto';
+import { decryptEncryptedBackup, type BackupHeader } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { URI } from 'otpauth';
+import { Textarea } from '../ui/textarea';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
@@ -46,60 +47,112 @@ interface ImportTabProps {
 }
 
 function ImportTab({ onClose }: ImportTabProps) {
-    const { addAccount } = useTotp();
+    const { addAccount, accounts } = useTotp();
     const { toast } = useToast();
-    const [password, setPassword] = useState('');
+    
     const [file, setFile] = useState<File | null>(null);
+    const [fileContent, setFileContent] = useState<string | null>(null);
+    const [header, setHeader] = useState<BackupHeader | null>(null);
+    
+    const [unlockMethod, setUnlockMethod] = useState<'password' | 'phrase' | null>(null);
+    const [secret, setSecret] = useState('');
+    const [isImporting, setIsImporting] = useState(false);
+    const [error, setError] = useState('');
+    const [failedAttempts, setFailedAttempts] = useState(0);
+
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (event.target.files) {
-            setFile(event.target.files[0]);
+        const selectedFile = event.target.files?.[0];
+        if (selectedFile) {
+            setFile(selectedFile);
+            setError('');
+            setSecret('');
+            setFailedAttempts(0);
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const content = e.target?.result as string;
+                    setFileContent(content);
+                    const parsed = JSON.parse(content);
+                    const fileHeader = parsed.header as BackupHeader;
+                    if (!fileHeader.version || (!fileHeader.wrappedDataKeyPassword && !fileHeader.wrappedDataKeyPhrase)) {
+                         throw new Error("Invalid or unsupported backup file format.");
+                    }
+                    setHeader(fileHeader);
+                    // Default to password if available, otherwise phrase
+                    if (fileHeader.wrappedDataKeyPassword) {
+                        setUnlockMethod('password');
+                    } else {
+                        setUnlockMethod('phrase');
+                    }
+                } catch (err) {
+                    setError("Could not read or parse the backup file. It might be corrupted or in an old format.");
+                    setHeader(null);
+                    setFile(null);
+                }
+            };
+            reader.readAsText(selectedFile);
         }
     };
-
+    
     const handleImport = async () => {
-        if (!file || !password) {
-            toast({
-                variant: 'destructive',
-                title: 'Missing file or password',
-                description: 'Please select a backup file and enter the password.',
-            });
+        if (!fileContent || !unlockMethod || !secret) {
+             toast({ variant: 'destructive', title: 'Missing information' });
+             return;
+        }
+
+        if (failedAttempts >= 3) {
+            setError("Too many failed attempts. Please try again later.");
             return;
         }
 
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                const encryptedJson = e.target?.result as string;
-                const decryptedJson = await decryptData(password, encryptedJson);
-                const importedAccounts: Omit<Account, 'id'>[] = JSON.parse(decryptedJson);
+        setIsImporting(true);
+        setError('');
 
-                let importedCount = 0;
-                for (const account of importedAccounts) {
+        try {
+            const decryptedJson = await decryptEncryptedBackup({
+                backupFileJson: fileContent,
+                unlockMethod,
+                secret
+            });
+            const importedAccounts: Omit<Account, 'id'>[] = JSON.parse(decryptedJson);
+            
+            let importedCount = 0;
+            let skippedCount = 0;
+
+            for (const account of importedAccounts) {
+                const isDuplicate = accounts.some(
+                    acc => acc.issuer === account.issuer && acc.secret === account.secret
+                );
+                if (!isDuplicate) {
                     addAccount(account);
                     importedCount++;
+                } else {
+                    skippedCount++;
                 }
-
-                toast({
-                    title: 'Import Successful',
-                    description: `Imported ${importedCount} account(s).`,
-                });
-                onClose();
-            } catch (error: any) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Import Failed',
-                    description: error.message || 'Could not decrypt or parse the backup file. Check your password.',
-                });
             }
-        };
-        reader.readAsText(file);
+            
+            toast({
+                title: 'Import Successful',
+                description: `Imported ${importedCount} new account(s). Skipped ${skippedCount} duplicate(s).`,
+            });
+            onClose();
+        } catch (e: any) {
+            setError(e.message || "Import failed. Please check your recovery method and try again.");
+            setFailedAttempts(prev => prev + 1);
+        } finally {
+            setIsImporting(false);
+        }
     };
     
+    const canUsePassword = !!header?.wrappedDataKeyPassword;
+    const canUsePhrase = !!header?.wrappedDataKeyPhrase;
+
     return (
         <div className="space-y-4 pt-4">
-            <div>
+            <div className="space-y-2">
                 <Label htmlFor="import-file">Backup File</Label>
                 <Input
                     id="import-file"
@@ -109,18 +162,40 @@ function ImportTab({ onClose }: ImportTabProps) {
                     onChange={handleFileChange}
                 />
             </div>
-            <div>
-                <Label htmlFor="import-password">Backup Password</Label>
-                <Input
-                    id="import-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password for the backup file"
-                />
-            </div>
-            <Button onClick={handleImport} className="w-full">
-                Import Accounts
+
+            {header && (
+                <div className="space-y-4 rounded-md border p-4">
+                    <p className="text-sm font-medium">Select recovery method for this backup:</p>
+                    <Tabs value={unlockMethod!} onValueChange={(v) => setUnlockMethod(v as any)}>
+                        <TabsList className="grid w-full grid-cols-2" style={{display: (canUsePassword && canUsePhrase) ? 'grid' : 'none'}}>
+                            <TabsTrigger value="password" disabled={!canUsePassword}>Password</TabsTrigger>
+                            <TabsTrigger value="phrase" disabled={!canUsePhrase}>Phrase</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="password" className="pt-2">
+                             <div className="space-y-2">
+                                <Label htmlFor="import-secret">Backup Password</Label>
+                                <Input id="import-secret" type="password" value={secret} onChange={e => setSecret(e.target.value)} placeholder="Enter backup password" />
+                            </div>
+                        </TabsContent>
+                        <TabsContent value="phrase" className="pt-2">
+                             <div className="space-y-2">
+                                <Label htmlFor="import-secret">Recovery Phrase</Label>
+                                <Textarea id="import-secret" value={secret} onChange={e => setSecret(e.target.value)} placeholder="Enter your 24-word recovery phrase" className="font-mono"/>
+                            </div>
+                        </TabsContent>
+                    </Tabs>
+                </div>
+            )}
+            
+            {error && (
+                 <Alert variant="destructive">
+                    <AlertTitle>Import Failed</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                </Alert>
+            )}
+
+            <Button onClick={handleImport} className="w-full" disabled={!file || !secret || isImporting}>
+                {isImporting ? "Importing..." : "Restore From Backup"}
             </Button>
         </div>
     )
@@ -160,8 +235,8 @@ function ScanTab({ onClose }: ScanTabProps) {
         issuer: otp.issuer,
         secret: otp.secret.base32,
         algorithm: otp.algorithm as any,
-        digits: otp.digits,
-        period: otp.period
+        digits: otp.digits as any,
+        period: otp.period as any
       });
       toast({
         title: "Account Added via QR",

@@ -100,6 +100,15 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const addAccount = useCallback(
     (accountData: Partial<Omit<Account, 'id'>>) => {
       if (!user || !firestore || !accountData.issuer || !accountData.secret) return;
+      
+      const isDuplicate = accounts?.some(
+        acc => acc.issuer === accountData.issuer && acc.secret === accountData.secret
+      );
+
+      if (isDuplicate) {
+          console.log(`Skipping duplicate account: ${accountData.issuer}`);
+          return;
+      }
 
       const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
       
@@ -107,8 +116,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         issuer: accountData.issuer,
         secret: accountData.secret,
         algorithm: accountData.algorithm || 'SHA1',
-        digits: accountData.digits || 6,
-        period: accountData.period || 30,
+        digits: (accountData.digits === 6 || accountData.digits === 8) ? accountData.digits : 6,
+        period: (accountData.period === 30 || accountData.period === 60) ? accountData.period : 30,
       };
 
       const docRef = doc(accountsColRef);
@@ -116,7 +125,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
       setDocumentNonBlocking(docRef, finalAccount, {});
     },
-    [user, firestore]
+    [user, firestore, accounts]
   );
   
   const updateAccount = useCallback(
