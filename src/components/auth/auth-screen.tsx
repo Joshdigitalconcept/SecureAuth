@@ -2,7 +2,6 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import {
   createUserWithEmailAndPassword,
@@ -27,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import Image from 'next/image';
 
 const authSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
@@ -78,7 +78,7 @@ export function AuthScreen() {
       <Card className="w-full max-w-md shadow-2xl border-0">
         <CardHeader className="items-center text-center space-y-4">
           <div className="bg-primary/10 p-4 rounded-full">
-            <ShieldCheck className="size-16 text-primary" />
+            <Image src="/logo.png" alt="Secure Authenticator Logo" width={64} height={64} />
           </div>
           <div className="space-y-1">
             <CardTitle className="text-3xl font-bold">Secure Authenticator</CardTitle>
