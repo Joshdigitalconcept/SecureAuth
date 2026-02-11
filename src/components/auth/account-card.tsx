@@ -67,7 +67,7 @@ const AccountIcon = ({ issuer, hidden }: { issuer: string, hidden?: boolean }) =
 };
 
 export function AccountCard({ account }: AccountCardProps) {
-  const { getAccountCode, progress, deleteAccount } = useTotp();
+  const { getAccountCode, progress, deleteAccount, recordUsage } = useTotp();
   const { hideAccountNames, tapToReveal } = usePrivacy();
   const [isRevealed, setIsRevealed] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
@@ -93,6 +93,7 @@ export function AccountCard({ account }: AccountCardProps) {
   const handleCopy = () => {
     if (code && code !== 'Error') {
       navigator.clipboard.writeText(code.replace(/\s/g, ''));
+      recordUsage(account.id);
       toast({
         title: 'Code Copied!',
         description: `The code for ${account.issuer} has been copied to your clipboard.`,
@@ -107,6 +108,15 @@ export function AccountCard({ account }: AccountCardProps) {
         description: `The account for ${account.issuer} has been removed.`,
     });
     setIsDeleteDialogOpen(false);
+  }
+
+  const handleRevealToggle = () => {
+    if (canBeRevealed) {
+        if (!isRevealed) {
+            recordUsage(account.id);
+        }
+        setIsRevealed(!isRevealed);
+    }
   }
 
   const displayName = hideAccountNames ? '••••••••••' : account.issuer;
@@ -128,7 +138,7 @@ export function AccountCard({ account }: AccountCardProps) {
           <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
             <div 
                 className={cn("flex items-center gap-2", canBeRevealed && "cursor-pointer")}
-                onClick={canBeRevealed ? () => setIsRevealed(!isRevealed) : undefined}
+                onClick={handleRevealToggle}
                 role={canBeRevealed ? "button" : undefined}
                 aria-label={isRevealed ? `Current code is ${formatTotpCode(code)}` : "Tap to reveal code"}
             >

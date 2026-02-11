@@ -17,17 +17,30 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useTotp } from '@/contexts/totp-context';
-import type { Account } from '@/lib/types';
+import type { Account, AccountCategory } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
+import { formatDistanceToNow } from 'date-fns';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Account name is required' }),
+  notes: z.string().optional(),
+  category: z.string().optional(),
 });
+
+const categories: AccountCategory[] = ['Work', 'Finance', 'Social', 'Dev', 'Gaming', 'Other'];
 
 interface EditAccountDialogProps {
   isOpen: boolean;
@@ -43,6 +56,8 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
     resolver: zodResolver(formSchema),
     defaultValues: {
       issuer: '',
+      notes: '',
+      category: '',
     },
   });
   
@@ -50,27 +65,33 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
     if (account && isOpen) {
       form.reset({
         issuer: account.issuer,
+        notes: account.notes || '',
+        category: account.category || '',
       });
     }
   }, [account, form, isOpen]);
 
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    updateAccount(account.id, { issuer: values.issuer });
+    updateAccount(account.id, {
+        issuer: values.issuer,
+        notes: values.notes,
+        category: values.category as AccountCategory || undefined,
+    });
     toast({
       title: "Account Updated",
-      description: `The account name has been changed to "${values.issuer}".`,
+      description: `The account "${values.issuer}" has been updated.`,
     });
     onOpenChange(false);
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit Account Name</DialogTitle>
+          <DialogTitle>Edit Account</DialogTitle>
           <DialogDescription>
-            Change the display name for this account.
+            Update the details for this account.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -88,6 +109,61 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category</FormLabel>
+                   <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {categories.map(cat => (
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Add any notes, like recovery email or security questions."
+                      className="resize-none"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <div className="space-y-2 text-sm text-muted-foreground pt-2">
+                {account.createdAt && (
+                    <p>
+                        <strong>Created:</strong>{' '}
+                        {formatDistanceToNow(new Date(account.createdAt), { addSuffix: true })}
+                    </p>
+                )}
+                {account.lastUsed && (
+                     <p>
+                        <strong>Last Used:</strong>{' '}
+                        {formatDistanceToNow(new Date(account.lastUsed), { addSuffix: true })}
+                    </p>
+                )}
+            </div>
+
             <Button type="submit" className="w-full">
               Save Changes
             </Button>

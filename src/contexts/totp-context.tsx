@@ -64,6 +64,7 @@ interface TotpContextType {
   updateAccount: (accountId: string, data: Partial<Account>) => void;
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
+  recordUsage: (accountId: string) => void;
   progress: number;
   isLoading: boolean;
   unlockVault: (password: string) => Promise<void>;
@@ -256,6 +257,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         algorithm: accountData.algorithm || 'SHA1',
         digits: (accountData.digits === 6 || accountData.digits === 8) ? accountData.digits : 6,
         period: (accountData.period === 30 || accountData.period === 60) ? accountData.period : 30,
+        createdAt: new Date().toISOString(),
       };
 
       const docRef = doc(accountsColRef);
@@ -284,6 +286,15 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     [user, firestore]
   );
 
+  const recordUsage = useCallback(
+    (accountId: string) => {
+      if (!user || !firestore) return;
+      const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
+      updateDocumentNonBlocking(docRef, { lastUsed: new Date().toISOString() });
+    },
+    [user, firestore]
+  );
+
   const getAccountCode = useCallback((accountId: string) => codes[accountId], [codes]);
 
   const isVaultLocked = !!user && !dek;
@@ -294,13 +305,14 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     updateAccount,
     deleteAccount,
     getAccountCode,
+    recordUsage,
     progress,
     isLoading,
     unlockVault,
     isUnlocking,
     vaultError,
     isVaultLocked,
-  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked]);
+  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, recordUsage, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked]);
   
   if (isVaultLocked) {
       if (isLoading || isCheckingVault) {

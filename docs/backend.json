@@ -34,6 +34,25 @@
         "issuer": {
           "type": "string",
           "description": "The organization or service that issued the TOTP secret."
+        },
+        "notes": {
+          "type": "string",
+          "description": "User-defined notes for the account."
+        },
+        "category": {
+          "type": "string",
+          "description": "A category to help organize the account.",
+          "enum": ["Work", "Finance", "Social", "Dev", "Gaming", "Other"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The ISO 8601 timestamp when the account was created."
+        },
+        "lastUsed": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The ISO 8601 timestamp when the account was last used (code copied or revealed)."
         }
       },
       "required": [
