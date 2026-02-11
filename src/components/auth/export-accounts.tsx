@@ -18,11 +18,6 @@ import { useToast } from '@/hooks/use-toast';
 import { encryptData } from '@/lib/crypto';
 import { Download } from 'lucide-react';
 import { Label } from '../ui/label';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 
 export function ExportAccounts() {
   const { accounts } = useTotp();
@@ -81,18 +76,11 @@ export function ExportAccounts() {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Export accounts">
-              <Download className="size-5" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>Export accounts</p>
-        </TooltipContent>
-      </Tooltip>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Export accounts">
+          <Download className="size-5" />
+        </Button>
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Export Encrypted Backup</DialogTitle>

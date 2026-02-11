@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Copy, KeyRound, MoreVertical, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, MoreVertical, Trash2, Edit } from 'lucide-react';
 import { CountdownCircle } from './countdown-circle';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -31,11 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { EditAccountDialog } from './edit-account-dialog';
 
 interface AccountCardProps {
   account: Account;
@@ -69,6 +65,7 @@ const AccountIcon = ({ issuer }: { issuer: string }) => {
 export function AccountCard({ account }: AccountCardProps) {
   const { getAccountCode, progress, deleteAccount } = useTotp();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const { toast } = useToast();
 
   const code = getAccountCode(account.id);
@@ -114,41 +111,30 @@ export function AccountCard({ account }: AccountCardProps) {
             >
               {formatTotpCode(code)}
             </span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={handleCopy}>
-                  <Copy className="size-5 text-muted-foreground" />
-                  <span className="sr-only">Copy code</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Copy code</p>
-              </TooltipContent>
-            </Tooltip>
+            <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
+              <Copy className="size-5 text-muted-foreground" />
+              <span className="sr-only">Copy code</span>
+            </Button>
           </CardContent>
         </div>
         <div className="relative flex h-full flex-col items-center justify-between self-stretch border-l bg-muted/50 px-4 py-4">
           <CountdownCircle progress={progress} />
            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
             <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                      <MoreVertical className="size-5 text-muted-foreground" />
-                      <span className="sr-only">More options</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>More options</p>
-                </TooltipContent>
-              </Tooltip>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="More options">
+                  <MoreVertical className="size-5 text-muted-foreground" />
+                  <span className="sr-only">More options</span>
+                </Button>
+              </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                 <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+                  <Edit className="mr-2 size-4" />
+                  Edit
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={() => setIsDeleteDialogOpen(true)}
+                  onSelect={(e) => {e.preventDefault(); setIsDeleteDialogOpen(true);}}
                 >
                   <Trash2 className="mr-2 size-4" />
                   Delete
@@ -169,6 +155,7 @@ export function AccountCard({ account }: AccountCardProps) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          <EditAccountDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} account={account} />
         </div>
       </div>
     </Card>

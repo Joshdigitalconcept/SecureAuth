@@ -2,14 +2,11 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { LogOut, Plus, ShieldCheck } from 'lucide-react';
+import { LogOut, Plus, ShieldCheck, HelpCircle } from 'lucide-react';
 import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccounts } from '@/components/auth/export-accounts';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import Link from 'next/link';
+
 
 interface AppHeaderProps {
   onSignOut: () => void;
@@ -28,33 +25,24 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-           <Tooltip>
-              <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Add new account" onClick={() => setIsAddAccountOpen(true)}>
-                    <Plus className="size-5" />
-                  </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Add new account</p>
-              </TooltipContent>
-            </Tooltip>
+          <Button variant="ghost" size="icon" aria-label="Add new account" onClick={() => setIsAddAccountOpen(true)}>
+            <Plus className="size-5" />
+          </Button>
           <AddAccountDialog isOpen={isAddAccountOpen} onOpenChange={setIsAddAccountOpen} />
           <ExportAccounts />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onSignOut}
-                aria-label="Sign out"
-              >
-                <LogOut className="size-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>Sign out</p>
-            </TooltipContent>
-          </Tooltip>
+          <Button asChild variant="ghost" size="icon" aria-label="Help">
+            <Link href="/help">
+              <HelpCircle className="size-5" />
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onSignOut}
+            aria-label="Sign out"
+          >
+            <LogOut className="size-5" />
+          </Button>
         </div>
       </div>
     </header>
