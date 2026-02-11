@@ -27,26 +27,49 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import Image from 'next/image';
+import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
-const authSchema = z.object({
+const signInSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z
     .string()
     .min(6, { message: 'Password must be at least 6 characters long.' }),
 });
 
-type AuthFormData = z.infer<typeof authSchema>;
+const signUpSchema = z
+  .object({
+    email: z.string().email({ message: 'Please enter a valid email address.' }),
+    password: z
+      .string()
+      .min(6, { message: 'Password must be at least 6 characters long.' }),
+    confirmPassword: z.string(),
+  })
+  .refine(data => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  });
+
+type SignInFormData = z.infer<typeof signInSchema>;
+type SignUpFormData = z.infer<typeof signUpSchema>;
 
 export function AuthScreen() {
   const auth = useAuth();
   const { toast } = useToast();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const form = useForm<AuthFormData>({
-    resolver: zodResolver(authSchema),
+  const signInForm = useForm<SignInFormData>({
+    resolver: zodResolver(signInSchema),
     defaultValues: { email: '', password: '' },
   });
 
-  const handleSignUp = async (values: AuthFormData) => {
+  const signUpForm = useForm<SignUpFormData>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: { email: '', password: '', confirmPassword: '' },
+  });
+
+  const handleSignUp = async (values: SignUpFormData) => {
     try {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
     } catch (error: any) {
@@ -61,7 +84,7 @@ export function AuthScreen() {
     }
   };
 
-  const handleSignIn = async (values: AuthFormData) => {
+  const handleSignIn = async (values: SignInFormData) => {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
     } catch (error: any) {
@@ -73,12 +96,23 @@ export function AuthScreen() {
     }
   };
 
+  // Reset forms when switching tabs
+  const onTabChange = (value: string) => {
+    if (value === 'signin') {
+      signUpForm.reset();
+    } else {
+      signInForm.reset();
+    }
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  }
+
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md shadow-2xl border-0">
         <CardHeader className="items-center text-center space-y-4">
-          <div className="bg-primary/10 p-4 rounded-full">
-            <Image src="/logo.png" alt="Secure Authenticator Logo" width={64} height={64} />
+          <div className="flex h-28 w-28 items-center justify-center rounded-full bg-primary/10">
+            <Image src="/logo.png" alt="Secure Authenticator Logo" width={80} height={80} />
           </div>
           <div className="space-y-1">
             <CardTitle className="text-3xl font-bold">Secure Authenticator</CardTitle>
@@ -88,19 +122,19 @@ export function AuthScreen() {
           </div>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="signin">
+          <Tabs defaultValue="signin" onValueChange={onTabChange}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
             <TabsContent value="signin">
-              <Form {...form}>
+              <Form {...signInForm}>
                 <form
-                  onSubmit={form.handleSubmit(handleSignIn)}
+                  onSubmit={signInForm.handleSubmit(handleSignIn)}
                   className="space-y-4 pt-4"
                 >
                   <FormField
-                    control={form.control}
+                    control={signInForm.control}
                     name="email"
                     render={({ field }) => (
                       <FormItem>
@@ -117,13 +151,24 @@ export function AuthScreen() {
                     )}
                   />
                   <FormField
-                    control={form.control}
+                    control={signInForm.control}
                     name="password"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="••••••••" {...field} />
+                          <div className="relative">
+                            <Input type={showPassword ? 'text' : 'password'} placeholder="••••••••" {...field} />
+                             <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
+                                onClick={() => setShowPassword(prev => !prev)}
+                              >
+                                {showPassword ? <EyeOff /> : <Eye />}
+                              </Button>
+                          </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -136,13 +181,13 @@ export function AuthScreen() {
               </Form>
             </TabsContent>
             <TabsContent value="signup">
-              <Form {...form}>
+              <Form {...signUpForm}>
                 <form
-                  onSubmit={form.handleSubmit(handleSignUp)}
+                  onSubmit={signUpForm.handleSubmit(handleSignUp)}
                   className="space-y-4 pt-4"
                 >
                   <FormField
-                    control={form.control}
+                    control={signUpForm.control}
                     name="email"
                     render={({ field }) => (
                       <FormItem>
@@ -159,13 +204,48 @@ export function AuthScreen() {
                     )}
                   />
                   <FormField
-                    control={form.control}
+                    control={signUpForm.control}
                     name="password"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="••••••••" {...field} />
+                          <div className="relative">
+                            <Input type={showPassword ? 'text' : 'password'} placeholder="••••••••" {...field} />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
+                                onClick={() => setShowPassword(prev => !prev)}
+                              >
+                                {showPassword ? <EyeOff /> : <Eye />}
+                              </Button>
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={signUpForm.control}
+                    name="confirmPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirm Password</FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <Input type={showConfirmPassword ? 'text' : 'password'} placeholder="••••••••" {...field} />
+                             <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
+                                onClick={() => setShowConfirmPassword(prev => !prev)}
+                              >
+                                {showConfirmPassword ? <EyeOff /> : <Eye />}
+                              </Button>
+                          </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
