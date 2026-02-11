@@ -29,7 +29,6 @@ import { decryptData } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import jsQR from 'jsqr';
 import { URI } from 'otpauth';
 
 const formSchema = z.object({
@@ -138,6 +137,13 @@ function ScanTab({ onClose }: ScanTabProps) {
   const [scanError, setScanError] = useState<string | null>(null);
   const { addAccount } = useTotp();
   const { toast } = useToast();
+  const jsQRRef = useRef<any>(null);
+
+  useEffect(() => {
+    import('jsqr').then(module => {
+      jsQRRef.current = module.default;
+    });
+  }, []);
 
   const stopStream = useCallback(() => {
     if (activeStream) {
@@ -185,12 +191,12 @@ function ScanTab({ onClose }: ScanTabProps) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     const scan = () => {
-      if (video.readyState === video.HAVE_ENOUGH_DATA && ctx) {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && ctx && jsQRRef.current) {
         canvas.height = video.videoHeight;
         canvas.width = video.videoWidth;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        const code = jsQRRef.current(imageData.data, imageData.width, imageData.height);
 
         if (code) {
           handleScanSuccess(code.data);
