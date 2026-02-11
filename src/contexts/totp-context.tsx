@@ -20,6 +20,7 @@ import {
 import { TOTP } from 'otpauth';
 import { VaultUnlock } from '@/components/auth/vault-unlock';
 import { deriveMasterKey, encryptSecret, decryptSecret } from '@/lib/vault';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const thirtySeconds = 30;
 
@@ -38,6 +39,24 @@ interface TotpContextType {
 }
 
 const TotpContext = createContext<TotpContextType | undefined>(undefined);
+
+
+// A simple loading screen for the vault check
+function VaultLoadingScreen() {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <div className="w-full max-w-md space-y-4 p-4">
+          <Skeleton className="mx-auto h-28 w-28 rounded-full" />
+          <Skeleton className="h-10 w-3/4 mx-auto" />
+          <Skeleton className="h-6 w-full mx-auto" />
+           <div className="space-y-4 pt-10">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-10 w-full" />
+           </div>
+        </div>
+      </div>
+    );
+}
 
 export function TotpProvider({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
@@ -70,7 +89,6 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       const salt = new TextEncoder().encode(user.uid);
       const derivedKey = await deriveMasterKey(password, salt);
       
-      // Find the first account that appears to be encrypted to test the password
       const firstEncryptedAccount = accounts?.find(acc => acc.encryptedSecret && acc.secretIv);
 
       if (firstEncryptedAccount) {
@@ -217,9 +235,15 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked]);
 
   if (isVaultLocked) {
+      if (isLoading) {
+          return <VaultLoadingScreen />; 
+      }
+      
+      const isCreateMode = accounts?.length === 0;
+
       return (
           <TotpContext.Provider value={value}>
-              <VaultUnlock />
+              <VaultUnlock isCreateMode={isCreateMode} />
           </TotpContext.Provider>
       );
   }

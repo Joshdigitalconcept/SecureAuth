@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTotp } from '@/contexts/totp-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Input } from '../ui/input';
@@ -11,19 +11,49 @@ import Image from 'next/image';
 import { Info, LogOut } from 'lucide-react';
 import { useAuth } from '@/firebase';
 
-export function VaultUnlock() {
-    const { unlockVault, isUnlocking, vaultError } = useTotp();
+interface VaultUnlockProps {
+  isCreateMode: boolean;
+}
+
+export function VaultUnlock({ isCreateMode }: VaultUnlockProps) {
+    const { unlockVault, isUnlocking, vaultError, isVaultLocked } = useTotp();
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [localError, setLocalError] = useState<string | null>(null);
     const auth = useAuth();
+    
+    // Reset local state if the vault is unlocked elsewhere or mode changes
+    useEffect(() => {
+        if (!isVaultLocked) {
+            setPassword('');
+            setConfirmPassword('');
+            setLocalError(null);
+        }
+    }, [isVaultLocked]);
+
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setLocalError(null);
+        
+        if (isCreateMode) {
+            if (password.length < 8) {
+                setLocalError("Password must be at least 8 characters long.");
+                return;
+            }
+            if (password !== confirmPassword) {
+                setLocalError("Passwords do not match.");
+                return;
+            }
+        }
         unlockVault(password);
     };
 
     const handleSignOut = () => {
         auth.signOut();
     };
+
+    const errorToDisplay = localError || vaultError;
 
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
@@ -33,9 +63,9 @@ export function VaultUnlock() {
                         <Image src="/logo.png" alt="Secure Authenticator Logo" width={80} height={80} />
                     </div>
                     <div className="space-y-1">
-                        <CardTitle className="text-3xl font-bold">Unlock Your Secure Vault</CardTitle>
+                        <CardTitle className="text-3xl font-bold">{isCreateMode ? 'Create Your Secure Vault' : 'Unlock Your Secure Vault'}</CardTitle>
                         <CardDescription className="text-base text-muted-foreground">
-                            Enter your master password to decrypt your accounts.
+                            {isCreateMode ? 'Set a strong master password to encrypt your accounts.' : 'Enter your master password to decrypt your accounts.'}
                         </CardDescription>
                     </div>
                 </CardHeader>
@@ -51,27 +81,44 @@ export function VaultUnlock() {
                     </Alert>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="master-password">Master Password</Label>
+                            <Label htmlFor="master-password">{isCreateMode ? 'New Master Password' : 'Master Password'}</Label>
                             <Input
                                 id="master-password"
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Enter your password"
+                                placeholder="Enter a strong password"
                                 required
                                 autoFocus
                             />
+                            {isCreateMode && <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>}
                         </div>
-                        {vaultError && (
+                        
+                        {isCreateMode && (
+                             <div className="space-y-2">
+                                <Label htmlFor="confirm-master-password">Confirm Master Password</Label>
+                                <Input
+                                    id="confirm-master-password"
+                                    type="password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="Confirm your password"
+                                    required
+                                />
+                            </div>
+                        )}
+                        
+                        {errorToDisplay && (
                             <Alert variant="destructive">
-                                <AlertTitle>Unlock Failed</AlertTitle>
+                                <AlertTitle>{localError ? 'Invalid Input' : 'Unlock Failed'}</AlertTitle>
                                 <AlertDescription>
-                                    {vaultError} If you've forgotten your password, your encrypted data cannot be recovered. You can sign out to start over.
+                                    {errorToDisplay}
+                                    {!localError && vaultError && " If you've forgotten your password, your encrypted data cannot be recovered. You can sign out to start over."}
                                 </AlertDescription>
                             </Alert>
                         )}
                         <Button type="submit" className="w-full" disabled={isUnlocking}>
-                            {isUnlocking ? 'Unlocking...' : 'Unlock Vault'}
+                            {isUnlocking ? (isCreateMode ? 'Creating Vault...' : 'Unlocking...') : (isCreateMode ? 'Create Vault' : 'Unlock Vault')}
                         </Button>
                     </form>
                     <div className="mt-4 flex justify-center">
