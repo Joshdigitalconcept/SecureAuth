@@ -49,7 +49,6 @@ export function AuthScreen() {
   const handleSignUp = async (values: AuthFormData) => {
     try {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
-      // No need to toast on success, onAuthStateChanged will handle UI transition
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -76,13 +75,17 @@ export function AuthScreen() {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm shadow-2xl">
-        <CardHeader className="items-center text-center">
-          <ShieldCheck className="size-12 text-primary" />
-          <CardTitle className="text-2xl font-bold">SecurePass</CardTitle>
-          <CardDescription>
-            Your secure and simple 2FA manager
-          </CardDescription>
+      <Card className="w-full max-w-md shadow-2xl border-0">
+        <CardHeader className="items-center text-center space-y-4">
+          <div className="bg-primary/10 p-4 rounded-full">
+            <ShieldCheck className="size-16 text-primary" />
+          </div>
+          <div className="space-y-1">
+            <CardTitle className="text-3xl font-bold">Secure Authenticator</CardTitle>
+            <CardDescription className="text-base text-muted-foreground">
+              Your secure and simple two-factor authenticator.
+            </CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="signin">

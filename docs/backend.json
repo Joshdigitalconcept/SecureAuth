@@ -4,7 +4,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Account",
       "type": "object",
-      "description": "Represents an account enrolled in the SecurePass application for generating TOTP codes.",
+      "description": "Represents an account enrolled in the Secure Authenticator application for generating TOTP codes.",
       "properties": {
         "id": {
           "type": "string",
@@ -70,6 +70,6 @@
         }
       }
     ],
-    "reasoning": "The data structure is designed to store user accounts for the SecurePass application, focusing on secure storage and retrieval of account details for TOTP generation. The core principle applied is Authorization Independence. Each user has their own collection of accounts, ensuring that access control is straightforward and based on the user's authentication status.\n\n*   **Authorization Independence:** Each account is stored under the user's document (`/users/{userId}/accounts/{accountId}`), so authorization is implicitly tied to the authenticated user (`request.auth.uid`). There is no need to `get()` any parent document to determine authorization.\n*   **QAPs Support:** Secure list operations are achieved by scoping accounts to individual users. Listing accounts under `/users/{userId}/accounts` is secure because the rule only needs to check if `request.auth.uid == userId`.\n\nThe structure is simple and does not require complex security rules. It supports the core features of the application, including secure storage, TOTP generation, and account management."
+    "reasoning": "The data structure is designed to store user accounts for the Secure Authenticator application, focusing on secure storage and retrieval of account details for TOTP generation. The core principle applied is Authorization Independence. Each user has their own collection of accounts, ensuring that access control is straightforward and based on the user's authentication status.\n\n*   **Authorization Independence:** Each account is stored under the user's document (`/users/{userId}/accounts/{accountId}`), so authorization is implicitly tied to the authenticated user (`request.auth.uid`). There is no need to `get()` any parent document to determine authorization.\n*   **QAPs Support:** Secure list operations are achieved by scoping accounts to individual users. Listing accounts under `/users/{userId}/accounts` is secure because the rule only needs to check if `request.auth.uid == userId`.\n\nThe structure is simple and does not require complex security rules. It supports the core features of the application, including secure storage, TOTP generation, and account management."
   }
 }

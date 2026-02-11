@@ -4,8 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
-  title: 'SecurePass',
-  description: 'A secure and simple TOTP authenticator app.',
+  title: 'Secure Authenticator',
+  description: 'A secure and simple two-factor authenticator app.',
 };
 
 export default function RootLayout({

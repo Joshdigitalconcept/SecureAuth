@@ -22,10 +22,10 @@ export function AccountList() {
   if (isLoading) {
     return (
       <div className="container mx-auto max-w-lg space-y-4">
-        <Skeleton className="mb-4 h-10 w-full" />
-        <Skeleton className="h-[152px] w-full rounded-lg" />
-        <Skeleton className="h-[152px] w-full rounded-lg" />
-        <Skeleton className="h-[152px] w-full rounded-lg" />
+        <Skeleton className="mb-4 h-12 w-full" />
+        <Skeleton className="h-[148px] w-full rounded-lg" />
+        <Skeleton className="h-[148px] w-full rounded-lg" />
+        <Skeleton className="h-[148px] w-full rounded-lg" />
       </div>
     );
   }
@@ -33,10 +33,10 @@ export function AccountList() {
   if (accounts.length === 0) {
     return (
       <div className="container mx-auto max-w-lg">
-        <Card className="text-center">
+        <Card className="text-center border-dashed shadow-none py-12">
           <CardHeader>
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
-              <KeyRound className="size-6 text-muted-foreground" />
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-muted">
+              <KeyRound className="size-8 text-primary" />
             </div>
             <CardTitle>No Accounts Yet</CardTitle>
           </CardHeader>
@@ -53,13 +53,13 @@ export function AccountList() {
   }
 
   return (
-    <div className="container mx-auto max-w-lg space-y-4">
+    <div className="container mx-auto max-w-lg space-y-6">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           placeholder="Search accounts..."
-          className="w-full pl-10"
+          className="w-full pl-12 h-12 text-base"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
         />
@@ -71,7 +71,7 @@ export function AccountList() {
           ))}
         </div>
       ) : (
-        <Card className="text-center">
+        <Card className="text-center border-dashed shadow-none py-12">
           <CardHeader>
             <CardTitle>No Results Found</CardTitle>
           </CardHeader>

@@ -7,7 +7,6 @@ import { formatTotpCode } from '@/lib/utils';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -69,8 +68,8 @@ export function AccountCard({ account }: AccountCardProps) {
   const code = getAccountCode(account.id);
 
   const handleCopy = () => {
-    if (code) {
-      navigator.clipboard.writeText(code.replace(' ', ''));
+    if (code && code !== 'Error') {
+      navigator.clipboard.writeText(code.replace(/\s/g, ''));
       toast({
         title: 'Code Copied!',
         description: `The code for ${account.issuer} has been copied to your clipboard.`,
@@ -88,33 +87,29 @@ export function AccountCard({ account }: AccountCardProps) {
   }
 
   return (
-    <Card className="overflow-hidden shadow-md transition-shadow hover:shadow-lg">
-      <div className="flex items-center">
-        <div className="flex-1">
-          <CardHeader>
-            <div className="flex items-center gap-4">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-muted p-1 text-foreground">
-                <AccountIcon issuer={account.issuer} />
-              </div>
-              <div>
-                <CardTitle className="text-lg sm:text-xl">{account.issuer}</CardTitle>
-              </div>
+    <Card className="overflow-hidden shadow-lg transition-all hover:shadow-xl dark:bg-card">
+      <div className="flex items-stretch">
+        <div className="flex flex-1 flex-col p-6">
+          <div className="flex items-center gap-4">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-muted p-1.5 text-foreground">
+              <AccountIcon issuer={account.issuer} />
             </div>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between">
+            <CardTitle className="text-xl font-semibold">{account.issuer}</CardTitle>
+          </div>
+          <CardContent className="flex flex-1 items-center justify-between p-0 pt-6">
             <span
-              className="font-mono text-3xl font-bold tracking-wider text-primary sm:text-4xl"
+              className="font-mono text-4xl font-bold tracking-widest text-primary cursor-pointer"
               aria-label={`Current code is ${formatTotpCode(code)}`}
+              onClick={handleCopy}
             >
               {formatTotpCode(code)}
             </span>
             <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
               <Copy className="size-5 text-muted-foreground" />
-              <span className="sr-only">Copy code</span>
             </Button>
           </CardContent>
         </div>
-        <div className="relative flex h-full flex-col items-center justify-between self-stretch border-l bg-muted/50 px-4 py-4">
+        <div className="relative flex flex-col items-center justify-between border-l bg-muted/30 px-3 py-4">
           <CountdownCircle progress={progress} />
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>

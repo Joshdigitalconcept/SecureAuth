@@ -11,8 +11,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'SecurePass | Help',
-  description: 'Learn how to use SecurePass.',
+  title: 'Secure Authenticator | Help',
+  description: 'Learn how to use Secure Authenticator.',
 };
 
 export default function HelpPage() {
@@ -51,7 +51,7 @@ export default function HelpPage() {
                         <strong className="flex items-center gap-2"><QrCode/> Scan QR Code:</strong> Use your device's camera or screen sharing to scan the QR code provided by the service you're setting up 2FA for. This is the easiest method.
                       </li>
                       <li>
-                        <strong className="flex items-center gap-2"><UploadCloud /> Import from Backup:</strong> Restore accounts from an encrypted backup file you previously exported from SecurePass. You will need the password you used during export.
+                        <strong className="flex items-center gap-2"><UploadCloud /> Import from Backup:</strong> Restore accounts from an encrypted backup file you previously exported from Secure Authenticator. You will need the password you used during export.
                       </li>
                       <li>
                        <strong className="flex items-center gap-2"><HardDriveUpload /> Manual Entry:</strong> Manually enter the Issuer (e.g., "Google") and the secret key provided by the service.
