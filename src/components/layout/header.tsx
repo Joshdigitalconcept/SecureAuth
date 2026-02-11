@@ -7,6 +7,7 @@ import { AddAccountDialog } from '@/components/auth/add-account-dialog';
 import { ExportAccounts } from '@/components/auth/export-accounts';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ThemeToggle } from '../theme-toggle';
 
 interface AppHeaderProps {
   onSignOut: () => void;
@@ -35,6 +36,7 @@ export function AppHeader({ onSignOut }: AppHeaderProps) {
               <HelpCircle className="size-5" />
             </Link>
           </Button>
+          <ThemeToggle />
           <Button
             variant="ghost"
             size="icon"
