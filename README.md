@@ -38,3 +38,31 @@ Your security is the top priority. This application employs a **zero-knowledge**
 2.  **Create Your Vault:** Set a strong, unique **Master Password**. This is the key to your encrypted vault.
 3.  **Add Your First Account:** Click the '+' icon to add a new account by scanning a QR code, importing a backup, or entering the details manually.
 4.  **Explore:** Use the settings page to customize privacy features and manage your data.
+
+## ⚙️ Firebase Configuration
+
+The app requires a Firebase web app for authentication and Firestore. Copy
+`.env.example` to `.env.local` for local development and fill in the values from
+your Firebase project's web app configuration.
+
+For Vercel, add these variables under **Project Settings → Environment
+Variables** for each environment you deploy, then redeploy:
+
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` (optional)
+
+These are Firebase web-app configuration values, not Admin SDK credentials.
+Never add service-account private keys to `NEXT_PUBLIC_*` variables or commit
+`.env.local`.
+
+## 🔑 Service Compatibility
+
+Secure Authenticator generates standard TOTP codes for services that offer
+authenticator-app setup. Scan the service's setup QR code when possible; it
+includes the required algorithm, code length, and time period. For manual
+entry, match those settings exactly. Services that use SMS, email, push
+approvals, or recovery codes cannot be handled by TOTP.

@@ -197,7 +197,7 @@ export default function AccountDetailPage() {
                             </div>
                         </div>
                         <div className="flex flex-col items-center justify-between gap-2">
-                             <CountdownCircle progress={progress} />
+                             <CountdownCircle progress={progress[accountId] ?? 0} />
                               <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="Copy code">
                                 <Copy className="size-5 text-muted-foreground" />
                             </Button>

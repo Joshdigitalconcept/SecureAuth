@@ -28,11 +28,12 @@ import {
     decryptSecret 
 } from '@/lib/vault';
 import { Skeleton } from '@/components/ui/skeleton';
+import { normalizeBase32Secret } from '@/lib/utils';
 
 // --- Start of Utility Functions ---
-function toBase64(buffer: ArrayBuffer): string {
+function toBase64(buffer: ArrayBuffer | Uint8Array): string {
     let binary = '';
-    const bytes = new Uint8Array(buffer);
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
     const len = bytes.byteLength;
     for (let i = 0; i < len; i++) {
         binary += String.fromCharCode(bytes[i]);
@@ -65,7 +66,7 @@ interface TotpContextType {
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
   recordUsage: (accountId: string) => void;
-  progress: number;
+  progress: Record<string, number>;
   isLoading: boolean;
   unlockVault: (password: string) => Promise<void>;
   isUnlocking: boolean;
@@ -181,36 +182,42 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
 
   const [codes, setCodes] = useState<Record<string, string>>({});
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState<Record<string, number>>({});
+
+  const generateAccountCode = useCallback(async (account: Account): Promise<string> => {
+    if (!dek || !account.encryptedSecret || !account.secretIv) {
+      console.warn(`Account for ${account.issuer} is missing encrypted secret data.`);
+      return 'Error';
+    }
+
+    const decryptedSecret = await decryptSecret(account.encryptedSecret, account.secretIv, dek);
+    if (!decryptedSecret) return 'Error';
+
+    try {
+      const totp = new TOTP({
+        issuer: account.issuer,
+        label: account.issuer,
+        algorithm: account.algorithm || 'SHA1',
+        digits: account.digits || 6,
+        period: account.period || thirtySeconds,
+        secret: normalizeBase32Secret(decryptedSecret),
+      });
+      return totp.generate();
+    } catch (error) {
+      console.error(`Could not generate a code for ${account.issuer}:`, error);
+      return 'Error';
+    }
+  }, [dek]);
 
   const generateAllCodes = useCallback(async () => {
     if (!accounts || !dek) return;
-    
-    const newCodes: Record<string, string> = {};
-    for (const acc of accounts) {
-        if (acc.encryptedSecret && acc.secretIv) {
-            const decryptedSecret = await decryptSecret(acc.encryptedSecret, acc.secretIv, dek);
-            
-            if (decryptedSecret) {
-                const totp = new TOTP({
-                    issuer: acc.issuer,
-                    label: acc.issuer,
-                    algorithm: acc.algorithm || 'SHA1',
-                    digits: acc.digits || 6,
-                    period: acc.period || 30,
-                    secret: decryptedSecret,
-                });
-                newCodes[acc.id] = totp.generate();
-            } else {
-                 newCodes[acc.id] = 'Error';
-            }
-        } else {
-             console.warn(`Account for ${acc.issuer} is not encrypted. Please re-add it.`);
-             newCodes[acc.id] = 'Error';
-        }
-    }
-    setCodes(newCodes);
-  }, [accounts, dek]);
+
+    const entries = await Promise.all(accounts.map(async account => [
+      account.id,
+      await generateAccountCode(account),
+    ] as const));
+    setCodes(Object.fromEntries(entries));
+  }, [accounts, dek, generateAccountCode]);
 
   useEffect(() => {
     if (accounts && dek) {
@@ -218,20 +225,34 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     }
   }, [accounts, dek, generateAllCodes]);
 
+  const lastSteps = React.useRef<Record<string, number>>({});
+
   useEffect(() => {
-    const timer = setInterval(() => {
+    const updateTimers = () => {
       const epoch = Math.floor(Date.now() / 1000);
-      const currentPeriod = accounts?.[0]?.period || thirtySeconds;
-      const remaining = currentPeriod - (epoch % currentPeriod);
-      setProgress((remaining / currentPeriod) * 100);
+      const nextProgress: Record<string, number> = {};
 
-      if (remaining === currentPeriod && dek) {
-          generateAllCodes();
+      for (const account of accounts || []) {
+        const period = account.period || thirtySeconds;
+        const step = Math.floor(epoch / period);
+        const previousStep = lastSteps.current[account.id];
+        nextProgress[account.id] = ((period - (epoch % period)) / period) * 100;
+        lastSteps.current[account.id] = step;
+
+        if (dek && previousStep !== undefined && previousStep !== step) {
+          void generateAccountCode(account).then(code => {
+            setCodes(current => ({ ...current, [account.id]: code }));
+          });
+        }
       }
-    }, 1000);
 
+      setProgress(nextProgress);
+    };
+
+    updateTimers();
+    const timer = setInterval(updateTimers, 1000);
     return () => clearInterval(timer);
-  }, [accounts, generateAllCodes, dek]);
+  }, [accounts, dek, generateAccountCode]);
 
   const addAccount = useCallback(
     async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => {
@@ -246,7 +267,10 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       
-      const { encryptedSecret, iv } = await encryptSecret(accountData.secret, dek);
+      const { encryptedSecret, iv } = await encryptSecret(
+        normalizeBase32Secret(accountData.secret),
+        dek
+      );
 
       const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
       

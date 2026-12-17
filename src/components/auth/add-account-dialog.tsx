@@ -29,17 +29,29 @@ import { decryptEncryptedBackup, type BackupHeader } from '@/lib/crypto';
 import type { Account } from '@/lib/types';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import { URI } from 'otpauth';
+import { TOTP as OTPAuthTOTP, URI } from 'otpauth';
 import { Textarea } from '../ui/textarea';
+import { normalizeBase32Secret } from '@/lib/utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
   secret: z
     .string()
     .min(1, { message: 'Secret key is required' })
-    .refine(val => /^[A-Z2-7]+=*$/.test(val.toUpperCase()), {
+    .transform(normalizeBase32Secret)
+    .refine((val: string) => /^[A-Z2-7]+=*$/.test(val), {
       message: 'Secret must be a valid Base32 string',
     }),
+  algorithm: z.enum(['SHA1', 'SHA256', 'SHA512']),
+  digits: z.enum(['6', '8']),
+  period: z.enum(['30', '60']),
 });
 
 interface ImportTabProps {
@@ -234,6 +246,9 @@ function ScanTab({ onClose }: ScanTabProps) {
     stopStream();
     try {
       const otp = URI.parse(uri);
+      if (!(otp instanceof OTPAuthTOTP)) {
+        throw new Error('The scanned QR code is not a TOTP code.');
+      }
       addAccount({
         issuer: otp.issuer,
         secret: otp.secret.base32,
@@ -387,11 +402,18 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
     defaultValues: {
       issuer: '',
       secret: '',
+      algorithm: 'SHA1',
+      digits: '6',
+      period: '30',
     },
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    addAccount(values);
+    addAccount({
+      ...values,
+      digits: values.digits === '8' ? 8 : 6,
+      period: values.period === '60' ? 60 : 30,
+    });
     toast({
       title: "Account Added",
       description: `Successfully added ${values.issuer}.`,
@@ -424,6 +446,9 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
           <TabsContent value="manual">
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <p className="text-sm text-muted-foreground">
+                  Match these settings to the values provided by the service. Most services use SHA-1, 6 digits, and 30 seconds.
+                </p>
                 <FormField
                   control={form.control}
                   name="issuer"
@@ -450,6 +475,66 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="algorithm"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Algorithm</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="SHA1">SHA-1</SelectItem>
+                          <SelectItem value="SHA256">SHA-256</SelectItem>
+                          <SelectItem value="SHA512">SHA-512</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="digits"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Code length</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="6">6 digits</SelectItem>
+                            <SelectItem value="8">8 digits</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="period"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Time period</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="30">30 seconds</SelectItem>
+                            <SelectItem value="60">60 seconds</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
                 <Button type="submit" className="w-full">
                   Save Account
                 </Button>

@@ -286,6 +286,24 @@ export default function HelpPage() {
                     </div>
                   </AccordionContent>
                 </AccordionItem>
+                <AccordionItem value="item-7">
+                  <AccordionTrigger>
+                    Why are my authenticator codes being rejected?
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2">
+                    <p>
+                      TOTP codes depend on the exact time. If codes stop working
+                      on several services at once, enable automatic date and
+                      time on your device and sync its clock.
+                    </p>
+                    <p>
+                      If only one account is affected, check that you added the
+                      right setup QR code or secret and that any manually
+                      entered algorithm, code length, and time period match the
+                      service. Enter each code before it expires.
+                    </p>
+                  </AccordionContent>
+                </AccordionItem>
               </Accordion>
             </CardContent>
           </Card>

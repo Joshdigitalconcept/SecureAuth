@@ -1,9 +1,9 @@
 'use client';
 
 // --- Start of Utility Functions ---
-function toBase64(buffer: ArrayBuffer): string {
+function toBase64(buffer: ArrayBuffer | Uint8Array): string {
     let binary = '';
-    const bytes = new Uint8Array(buffer);
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
     const len = bytes.byteLength;
     for (let i = 0; i < len; i++) {
         binary += String.fromCharCode(bytes[i]);
@@ -60,7 +60,7 @@ async function wrapDataKey(dataKey: CryptoKey, masterKey: CryptoKey) {
     return { iv, wrappedKey };
 }
 
-async function unwrapDataKey(wrappedKey: ArrayBuffer, iv: Uint8Array, masterKey: CryptoKey): Promise<CryptoKey> {
+async function unwrapDataKey(wrappedKey: Uint8Array, iv: Uint8Array, masterKey: CryptoKey): Promise<CryptoKey> {
     return crypto.subtle.unwrapKey(
         'raw',
         wrappedKey,
@@ -80,7 +80,7 @@ async function encryptPayload(payload: string, dataKey: CryptoKey) {
     return { iv, ciphertext };
 }
 
-async function decryptPayload(ciphertext: ArrayBuffer, iv: Uint8Array, dataKey: CryptoKey): Promise<string> {
+async function decryptPayload(ciphertext: Uint8Array, iv: Uint8Array, dataKey: CryptoKey): Promise<string> {
     const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, dataKey, ciphertext);
     const dec = new TextDecoder();
     return dec.decode(decrypted);

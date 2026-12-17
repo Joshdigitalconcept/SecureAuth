@@ -122,7 +122,7 @@ export function AccountCard({ account }: AccountCardProps) {
     }
   }
 
-  const handleDropdownSelect = (e: Event) => {
+  const handleDropdownSelect = (e: React.MouseEvent<HTMLElement>) => {
       e.stopPropagation();
       e.preventDefault();
   }
@@ -172,7 +172,7 @@ export function AccountCard({ account }: AccountCardProps) {
               </CardContent>
             </div>
             <div className="relative flex flex-col items-center justify-between border-l bg-muted/30 px-3 py-4">
-              <CountdownCircle progress={progress} />
+              <CountdownCircle progress={progress[account.id] ?? 0} />
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="More options" onClick={handleDropdownSelect}>
