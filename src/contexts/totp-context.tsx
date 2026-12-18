@@ -1,6 +1,6 @@
 "use client";
 
-import type { Account, VaultMetadata } from '@/lib/types';
+import type { Account, AccountCategory, VaultMetadata } from '@/lib/types';
 import React, {
   createContext,
   useContext,
@@ -10,7 +10,7 @@ import React, {
   useMemo,
 } from 'react';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, getDoc, setDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import {
   setDocumentNonBlocking,
@@ -28,7 +28,12 @@ import {
     decryptSecret 
 } from '@/lib/vault';
 import { Skeleton } from '@/components/ui/skeleton';
-import { normalizeBase32Secret } from '@/lib/utils';
+import {
+  accountIdentityKey,
+  normalizeBase32Secret,
+  normalizeTotpDigits,
+  normalizeTotpPeriod,
+} from '@/lib/utils';
 
 // --- Start of Utility Functions ---
 function toBase64(buffer: ArrayBuffer | Uint8Array): string {
@@ -57,12 +62,10 @@ function fromBase64(base64String: string): Uint8Array {
 }
 // --- End of Utility Functions ---
 
-const thirtySeconds = 30;
-
 interface TotpContextType {
   accounts: Account[];
-  addAccount: (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => void;
-  updateAccount: (accountId: string, data: Partial<Account>) => void;
+  addAccount: (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => Promise<boolean>;
+  updateAccount: (accountId: string, data: AccountUpdate) => Promise<void>;
   deleteAccount: (accountId: string) => void;
   getAccountCode: (accountId: string) => string | undefined;
   recordUsage: (accountId: string) => void;
@@ -74,6 +77,15 @@ interface TotpContextType {
   isVaultLocked: boolean;
   lockVault: () => void;
 }
+
+type AccountUpdate = Omit<
+  Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>,
+  'accountName' | 'category' | 'notes'
+> & {
+  accountName?: string | null;
+  category?: AccountCategory | null;
+  notes?: string | null;
+};
 
 const TotpContext = createContext<TotpContextType | undefined>(undefined);
 
@@ -240,10 +252,10 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     try {
       const totp = new TOTP({
         issuer: account.issuer,
-        label: account.issuer,
+        label: account.accountName ? `${account.issuer}:${account.accountName}` : account.issuer,
         algorithm: account.algorithm || 'SHA1',
-        digits: account.digits || 6,
-        period: account.period || thirtySeconds,
+        digits: normalizeTotpDigits(account.digits),
+        period: normalizeTotpPeriod(account.period),
         secret: normalizeBase32Secret(decryptedSecret),
       });
       return totp.generate();
@@ -274,14 +286,14 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const updateTimers = () => {
-      const epoch = Math.floor(Date.now() / 1000);
+      const now = Date.now();
       const nextProgress: Record<string, number> = {};
 
       for (const account of accounts || []) {
-        const period = account.period || thirtySeconds;
-        const step = Math.floor(epoch / period);
+        const periodMs = normalizeTotpPeriod(account.period) * 1000;
+        const step = Math.floor(now / periodMs);
         const previousStep = lastSteps.current[account.id];
-        nextProgress[account.id] = ((period - (epoch % period)) / period) * 100;
+        nextProgress[account.id] = ((periodMs - (now % periodMs)) / periodMs) * 100;
         lastSteps.current[account.id] = step;
 
         if (dek && previousStep !== undefined && previousStep !== step) {
@@ -297,54 +309,89 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       setProgress(nextProgress);
     };
 
+    let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleBoundaryUpdate = () => {
+      if (!accounts?.length) return;
+
+      const now = Date.now();
+      const delay = Math.min(...accounts.map(account => {
+        const periodMs = normalizeTotpPeriod(account.period) * 1000;
+        const remainder = now % periodMs;
+        return remainder === 0 ? periodMs : periodMs - remainder;
+      }));
+
+      boundaryTimer = setTimeout(() => {
+        updateTimers();
+        scheduleBoundaryUpdate();
+      }, delay);
+    };
+
     updateTimers();
-    const timer = setInterval(updateTimers, 1000);
-    return () => clearInterval(timer);
+    scheduleBoundaryUpdate();
+    const progressTimer = setInterval(updateTimers, 1000);
+    return () => {
+      clearInterval(progressTimer);
+      if (boundaryTimer) clearTimeout(boundaryTimer);
+    };
   }, [accounts, dek, generateAccountCode]);
 
   const addAccount = useCallback(
-    async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>) => {
-      if (!user || !firestore || !dek || !accountData.issuer || !accountData.secret) {
-        console.error("Cannot add account, missing required data or keys.");
-        return;
+    async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>): Promise<boolean> => {
+      const issuer = accountData.issuer?.trim();
+      const accountName = accountData.accountName?.trim() || undefined;
+      const normalizedSecret = normalizeBase32Secret(accountData.secret);
+      if (!user || !firestore || !dek || !issuer || !normalizedSecret) {
+        throw new Error('Cannot add account: account details or vault access are missing.');
       };
 
-      const isDuplicate = accounts?.some(acc => acc.issuer === accountData.issuer);
+      const identity = accountIdentityKey(issuer, accountName);
+      const isDuplicate = accounts?.some(
+        account => accountIdentityKey(account.issuer, account.accountName) === identity
+      );
       if (isDuplicate) {
-        console.warn(`An account with the issuer "${accountData.issuer}" already exists. Skipping add.`);
-        return;
+        return false;
       }
       
       const { encryptedSecret, iv } = await encryptSecret(
-        normalizeBase32Secret(accountData.secret),
+        normalizedSecret,
         dek
       );
 
       const accountsColRef = collection(firestore, `users/${user.uid}/accounts`);
       
       const newAccount: Omit<Account, 'id'> = {
-        issuer: accountData.issuer,
+        issuer,
+        accountName,
         encryptedSecret: encryptedSecret,
         secretIv: iv,
         algorithm: accountData.algorithm || 'SHA1',
-        digits: (accountData.digits === 6 || accountData.digits === 8) ? accountData.digits : 6,
-        period: (accountData.period === 30 || accountData.period === 60) ? accountData.period : 30,
+        digits: normalizeTotpDigits(accountData.digits),
+        period: normalizeTotpPeriod(accountData.period),
         createdAt: new Date().toISOString(),
       };
 
       const docRef = doc(accountsColRef);
       const finalAccount = { ...newAccount, id: docRef.id };
 
-      setDocumentNonBlocking(docRef, finalAccount, {});
+      await setDoc(docRef, finalAccount);
+      return true;
     },
     [user, firestore, dek, accounts]
   );
   
   const updateAccount = useCallback(
-    (accountId: string, data: Partial<Omit<Account, 'secretIv' | 'encryptedSecret'>>) => {
-      if (!user || !firestore) return;
+    async (accountId: string, data: AccountUpdate): Promise<void> => {
+      if (!user || !firestore) {
+        throw new Error('Cannot update account: user or database is unavailable.');
+      }
       const docRef = doc(firestore, `users/${user.uid}/accounts`, accountId);
-      updateDocumentNonBlocking(docRef, data);
+      const updateData = {
+        ...data,
+        ...(data.accountName === null ? { accountName: deleteField() } : {}),
+        ...(data.category === null ? { category: deleteField() } : {}),
+        ...(data.notes === null ? { notes: deleteField() } : {}),
+      };
+      await updateDoc(docRef, updateData);
     },
     [user, firestore]
   );

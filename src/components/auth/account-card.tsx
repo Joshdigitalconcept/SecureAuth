@@ -145,6 +145,9 @@ export function AccountCard({ account }: AccountCardProps) {
                   <CardTitle className={cn("truncate text-xl font-semibold", hideAccountNames && "font-mono text-2xl tracking-widest pt-1")}>
                       {displayName}
                   </CardTitle>
+                  {!hideAccountNames && account.accountName && (
+                    <p className="truncate text-sm text-muted-foreground">{account.accountName}</p>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     TOTP · {account.algorithm?.replace('SHA', 'SHA-') || 'SHA-1'} · {account.digits || 6} digits · {account.period || 30}s
                   </p>

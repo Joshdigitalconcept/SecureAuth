@@ -47,7 +47,7 @@ export default function AccountDetailPage() {
   const accountId = params.accountId as string;
 
   const { accounts, getAccountCode, progress, deleteAccount, isLoading, recordUsage } = useTotp();
-  const { tapToReveal } = usePrivacy();
+  const { hideAccountNames, tapToReveal } = usePrivacy();
   const { toast } = useToast();
 
   const [isRevealed, setIsRevealed] = React.useState(false);
@@ -162,9 +162,14 @@ export default function AccountDetailPage() {
                         <ArrowLeft className="size-5" />
                     </Link>
                 </Button>
-                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl truncate">
-                    {account.issuer}
-                </h1>
+                <div className="min-w-0">
+                    <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl truncate">
+                        {hideAccountNames ? '••••••••••' : account.issuer}
+                    </h1>
+                    {!hideAccountNames && account.accountName && (
+                      <p className="truncate text-sm text-muted-foreground">{account.accountName}</p>
+                    )}
+                </div>
             </div>
             <div className="flex items-center gap-2">
                  <Button variant="ghost" size="icon" onClick={() => setIsEditDialogOpen(true)}>

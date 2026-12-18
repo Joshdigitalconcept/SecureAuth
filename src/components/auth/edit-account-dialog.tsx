@@ -33,14 +33,22 @@ import type { Account, AccountCategory } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
+import { normalizeTotpDigits, normalizeTotpPeriod } from '@/lib/utils';
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Account name is required' }),
+  accountName: z.string().optional(),
   notes: z.string().optional(),
   category: z.string().optional(),
   algorithm: z.enum(['SHA1', 'SHA256', 'SHA512']),
-  digits: z.enum(['6', '8']),
-  period: z.enum(['30', '60']),
+  digits: z.string().refine(value => {
+    const digits = Number(value);
+    return Number.isInteger(digits) && digits >= 6 && digits <= 10;
+  }, { message: 'Code length must be between 6 and 10 digits' }),
+  period: z.string().refine(value => {
+    const period = Number(value);
+    return Number.isInteger(period) && period >= 1 && period <= 300;
+  }, { message: 'Time period must be between 1 and 300 seconds' }),
 });
 
 const categories: AccountCategory[] = ['Work', 'Finance', 'Social', 'Dev', 'Gaming', 'Other'];
@@ -59,6 +67,7 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
     resolver: zodResolver(formSchema),
     defaultValues: {
       issuer: '',
+      accountName: '',
       notes: '',
       category: '',
       algorithm: 'SHA1',
@@ -71,30 +80,40 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
     if (account && isOpen) {
       form.reset({
         issuer: account.issuer,
+        accountName: account.accountName || '',
         notes: account.notes || '',
         category: account.category || '',
         algorithm: account.algorithm || 'SHA1',
-        digits: account.digits === 8 ? '8' : '6',
-        period: account.period === 60 ? '60' : '30',
+        digits: String(normalizeTotpDigits(account.digits)),
+        period: String(normalizeTotpPeriod(account.period)),
       });
     }
   }, [account, form, isOpen]);
 
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    updateAccount(account.id, {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      await updateAccount(account.id, {
         issuer: values.issuer,
-        notes: values.notes,
-        category: values.category as AccountCategory || undefined,
+        accountName: values.accountName?.trim() || null,
+        notes: values.notes?.trim() || null,
+        category: values.category ? values.category as AccountCategory : null,
         algorithm: values.algorithm,
-        digits: values.digits === '8' ? 8 : 6,
-        period: values.period === '60' ? 60 : 30,
-    });
-    toast({
-      title: "Account Updated",
-      description: `The account "${values.issuer}" has been updated.`,
-    });
-    onOpenChange(false);
+        digits: Number(values.digits),
+        period: Number(values.period),
+      });
+      toast({
+        title: "Account Updated",
+        description: `The account "${values.accountName?.trim() || values.issuer}" has been updated.`,
+      });
+      onOpenChange(false);
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Update Account',
+        description: error instanceof Error ? error.message : 'Please check your connection and try again.',
+      });
+    }
   }
 
   return (
@@ -113,9 +132,22 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
               name="issuer"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Account Name</FormLabel>
+                  <FormLabel>Service / issuer</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., Google (Work)" {...field} />
+                    <Input placeholder="e.g., Google" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="accountName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Account name (optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., work email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -150,17 +182,9 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Code length</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="6">6 digits</SelectItem>
-                        <SelectItem value="8">8 digits</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Input type="number" min={6} max={10} step={1} {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -171,17 +195,9 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Time period</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="30">30 seconds</SelectItem>
-                        <SelectItem value="60">60 seconds</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Input type="number" min={1} max={300} step={1} {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

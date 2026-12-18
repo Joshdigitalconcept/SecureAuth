@@ -22,7 +22,9 @@ export function AccountList() {
 
   const filteredAccounts = accounts
     .filter(account =>
-      searchTerm === '' || account.issuer.toLowerCase().includes(searchTerm.toLowerCase())
+      searchTerm === '' ||
+      account.issuer.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      account.accountName?.toLowerCase().includes(searchTerm.toLowerCase())
     )
     .filter(account =>
       categoryFilter === 'All' || account.category === categoryFilter

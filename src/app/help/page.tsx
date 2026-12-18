@@ -297,9 +297,11 @@ export default function HelpPage() {
                     </p>
                     <p>
                       If only one account is affected, check that you added the
-                      right setup QR code or secret and that any manually
-                      entered algorithm, code length, and time period match the
-                      service. Enter each code before it expires.
+                      right setup QR code or secret. QR codes include their TOTP
+                      settings; manual entries default to SHA-1, 6 digits, and
+                      30 seconds. Change those settings only when the service
+                      specifies different values. Enter each code before it
+                      expires.
                     </p>
                   </AccordionContent>
                 </AccordionItem>

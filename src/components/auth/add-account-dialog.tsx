@@ -31,7 +31,7 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { TOTP as OTPAuthTOTP, URI } from 'otpauth';
 import { Textarea } from '../ui/textarea';
-import { normalizeBase32Secret } from '@/lib/utils';
+import { accountIdentityKey, normalizeBase32Secret } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -42,6 +42,7 @@ import {
 
 const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Issuer is required' }),
+  accountName: z.string().optional(),
   secret: z
     .string()
     .min(1, { message: 'Secret key is required' })
@@ -50,12 +51,22 @@ const formSchema = z.object({
       message: 'Secret must be a valid Base32 string',
     }),
   algorithm: z.enum(['SHA1', 'SHA256', 'SHA512']),
-  digits: z.enum(['6', '8']),
-  period: z.enum(['30', '60']),
+  digits: z.string().refine(value => {
+    const digits = Number(value);
+    return Number.isInteger(digits) && digits >= 6 && digits <= 10;
+  }, { message: 'Code length must be between 6 and 10 digits' }),
+  period: z.string().refine(value => {
+    const period = Number(value);
+    return Number.isInteger(period) && period >= 1 && period <= 300;
+  }, { message: 'Time period must be between 1 and 300 seconds' }),
 });
 
 interface ImportTabProps {
   onClose: () => void;
+}
+
+function isSupportedTotpAlgorithm(value: string): value is Account['algorithm'] {
+  return value === 'SHA1' || value === 'SHA256' || value === 'SHA512';
 }
 
 function ImportTab({ onClose }: ImportTabProps) {
@@ -131,17 +142,23 @@ function ImportTab({ onClose }: ImportTabProps) {
             
             type ImportedAccount = Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'> & { secret: string };
             const importedAccounts: ImportedAccount[] = JSON.parse(decryptedJson);
+            const importedIdentities = new Set(
+              accounts.map(account => accountIdentityKey(account.issuer, account.accountName))
+            );
             
             let importedCount = 0;
             let skippedCount = 0;
 
             for (const account of importedAccounts) {
-                const isDuplicate = accounts.some(
-                    acc => acc.issuer === account.issuer
-                );
-                if (!isDuplicate) {
-                    addAccount(account);
-                    importedCount++;
+                const identity = accountIdentityKey(account.issuer, account.accountName);
+                if (!importedIdentities.has(identity)) {
+                    const added = await addAccount(account);
+                    importedIdentities.add(identity);
+                    if (added) {
+                        importedCount++;
+                    } else {
+                        skippedCount++;
+                    }
                 } else {
                     skippedCount++;
                 }
@@ -242,32 +259,61 @@ function ScanTab({ onClose }: ScanTabProps) {
     setIsScreenSharing(false);
   }, [activeStream]);
 
-  const handleScanSuccess = useCallback((uri: string) => {
+  const handleScanSuccess = useCallback(async (uri: string) => {
     stopStream();
+    let otp: OTPAuthTOTP;
     try {
-      const otp = URI.parse(uri);
-      if (!(otp instanceof OTPAuthTOTP)) {
+      const parsed = URI.parse(uri);
+      if (!(parsed instanceof OTPAuthTOTP)) {
         throw new Error('The scanned QR code is not a TOTP code.');
       }
-      addAccount({
-        issuer: otp.issuer,
-        secret: otp.secret.base32,
-        algorithm: otp.algorithm as any,
-        digits: otp.digits as any,
-        period: otp.period as any
-      });
-      toast({
-        title: "Account Added via QR",
-        description: `Successfully added account for ${otp.issuer}.`,
-      });
-      onClose();
-    } catch (e) {
-      console.error("Failed to parse OTP URI:", e);
-      setScanError("Invalid QR code. Please scan a valid TOTP QR code.");
+      otp = parsed;
+    } catch (error) {
+      console.error("Failed to parse OTP URI:", error);
+      setScanError("Invalid QR code. Please scan a valid TOTP code.");
       toast({
         variant: "destructive",
         title: "Invalid QR Code",
         description: "The scanned QR code is not a valid one-time password URI.",
+      });
+      return;
+    }
+
+    const issuer = otp.issuer.trim() || otp.label.trim();
+    if (!issuer || !isSupportedTotpAlgorithm(otp.algorithm)) {
+      const message = !issuer ? 'The QR code does not contain an account label.' : 'The QR code uses an unsupported TOTP algorithm.';
+      setScanError(message);
+      toast({ variant: "destructive", title: "Could Not Add Account", description: message });
+      return;
+    }
+
+    try {
+      const added = await addAccount({
+        issuer,
+        accountName: otp.issuer.trim() ? otp.label.trim() || undefined : undefined,
+        secret: otp.secret.base32,
+        algorithm: otp.algorithm,
+        digits: otp.digits,
+        period: otp.period,
+      });
+      if (!added) {
+        const message = `An account named "${otp.label || issuer}" already exists for ${issuer}.`;
+        setScanError(message);
+        toast({ variant: "destructive", title: "Account Already Exists", description: message });
+        return;
+      }
+      toast({
+        title: "Account Added via QR",
+        description: `Successfully added ${otp.label || issuer}.`,
+      });
+      onClose();
+    } catch (error) {
+      console.error("Failed to save scanned TOTP account:", error);
+      setScanError("Could not save this account. Check your connection and try again.");
+      toast({
+        variant: "destructive",
+        title: "Could Not Add Account",
+        description: error instanceof Error ? error.message : "Check your connection and try again.",
       });
     }
   }, [addAccount, toast, onClose, stopStream]);
@@ -401,6 +447,7 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
     resolver: zodResolver(formSchema),
     defaultValues: {
       issuer: '',
+      accountName: '',
       secret: '',
       algorithm: 'SHA1',
       digits: '6',
@@ -408,18 +455,35 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    addAccount({
-      ...values,
-      digits: values.digits === '8' ? 8 : 6,
-      period: values.period === '60' ? 60 : 30,
-    });
-    toast({
-      title: "Account Added",
-      description: `Successfully added ${values.issuer}.`,
-    });
-    onOpenChange(false);
-    form.reset();
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      const added = await addAccount({
+        ...values,
+        accountName: values.accountName?.trim() || undefined,
+        digits: Number(values.digits),
+        period: Number(values.period),
+      });
+      if (!added) {
+        toast({
+          variant: 'destructive',
+          title: 'Account Already Exists',
+          description: `An account named "${values.accountName?.trim() || values.issuer}" already exists for ${values.issuer}.`,
+        });
+        return;
+      }
+      toast({
+        title: "Account Added",
+        description: `Successfully added ${values.accountName?.trim() || values.issuer}.`,
+      });
+      onOpenChange(false);
+      form.reset();
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Add Account',
+        description: error instanceof Error ? error.message : 'Please check your connection and try again.',
+      });
+    }
   }
 
   return (
@@ -457,6 +521,19 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                       <FormLabel>Issuer (e.g., Google)</FormLabel>
                       <FormControl>
                         <Input placeholder="GitHub" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="accountName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Account name (optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., work email" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -510,15 +587,9 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>Code length</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="6">6 digits</SelectItem>
-                                <SelectItem value="8">8 digits</SelectItem>
-                              </SelectContent>
-                            </Select>
+                            <FormControl>
+                              <Input type="number" min={6} max={10} step={1} {...field} />
+                            </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -529,15 +600,9 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>Time period</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="30">30 seconds</SelectItem>
-                                <SelectItem value="60">60 seconds</SelectItem>
-                              </SelectContent>
-                            </Select>
+                            <FormControl>
+                              <Input type="number" min={1} max={300} step={1} {...field} />
+                            </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
