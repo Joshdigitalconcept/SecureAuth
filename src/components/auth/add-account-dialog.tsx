@@ -447,7 +447,7 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <p className="text-sm text-muted-foreground">
-                  Match these settings exactly to the service. Most services use SHA-1, 6 digits, and 30 seconds; a different selection will generate codes that the service rejects.
+                  Enter the service name and secret key. Codes default to SHA-1, 6 digits, and 30 seconds, which most services use. Scanning a QR code reads its settings automatically.
                 </p>
                 <FormField
                   control={form.control}
@@ -475,66 +475,76 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="algorithm"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Algorithm</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="SHA1">SHA-1</SelectItem>
-                          <SelectItem value="SHA256">SHA-256</SelectItem>
-                          <SelectItem value="SHA512">SHA-512</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="digits"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Code length</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="6">6 digits</SelectItem>
-                            <SelectItem value="8">8 digits</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="period"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Time period</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="30">30 seconds</SelectItem>
-                            <SelectItem value="60">60 seconds</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <details className="rounded-md border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Advanced TOTP settings (optional)
+                  </summary>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Change these only if the service documents different settings.
+                  </p>
+                  <div className="mt-4 space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="algorithm"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Algorithm</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="SHA1">SHA-1</SelectItem>
+                              <SelectItem value="SHA256">SHA-256</SelectItem>
+                              <SelectItem value="SHA512">SHA-512</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="digits"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Code length</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="6">6 digits</SelectItem>
+                                <SelectItem value="8">8 digits</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="period"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Time period</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="30">30 seconds</SelectItem>
+                                <SelectItem value="60">60 seconds</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      </div>
+                    </div>
+                  </details>
                 <Button type="submit" className="w-full">
                   Save Account
                 </Button>
