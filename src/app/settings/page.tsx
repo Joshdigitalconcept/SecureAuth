@@ -113,7 +113,7 @@ function UnlockVaultDialog({
 }
 
 export default function SettingsPage() {
-  const { isVaultLocked } = useTotp();
+  const { isVaultLocked, lockVault } = useTotp();
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
@@ -133,7 +133,8 @@ export default function SettingsPage() {
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
 
   const handleSignOut = () => {
-    auth.signOut();
+    lockVault();
+    void auth.signOut();
   };
 
   const handleShakeToggle = async (enabled: boolean) => {

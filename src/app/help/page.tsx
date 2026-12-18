@@ -62,21 +62,19 @@ export default function HelpPage() {
                     <p>
                       Your Master Password is the most important key to your
                       vault. It is different from your login password and
-                      provides a critical layer of security known as{' '}
-                      <strong>zero-knowledge encryption</strong>.
+                      unlocks the client-side encrypted vault.
                     </p>
                     <ul className="list-disc space-y-2 pl-6">
                       <li>
-                        <strong>It encrypts your data on your device.</strong>{' '}
-                        Before your account secrets are ever sent to the cloud,
-                        they are encrypted locally using a key derived from your
-                        Master Password.
+                        <strong>Your secrets are encrypted before syncing.</strong>{' '}
+                        The app encrypts account secrets in your browser before
+                        storing them in Firestore.
                       </li>
                       <li>
-                        <strong>We can never see your secrets.</strong> Because
-                        the encryption happens on your device, we only ever store
-                        encrypted, unreadable data. This means no one—not even
-                        us—can access your sensitive information.
+                        <strong>Protect your device and browser.</strong> While
+                        the vault is unlocked, the app can access decrypted
+                        secrets. A compromised device, browser, deployment, or
+                        app dependency could expose them.
                       </li>
                       <li>
                         <strong>If you forget it, your data is unrecoverable.</strong>{' '}
@@ -160,13 +158,14 @@ export default function HelpPage() {
                 <AccordionItem value="item-3">
                   <AccordionTrigger>Is my data secure?</AccordionTrigger>
                   <AccordionContent>
-                    Yes. We use a <strong>zero-knowledge</strong> security
-                    model. Your sensitive account secrets are encrypted on your
-                    device using your <strong>Master Password</strong> *before*
-                    they are stored in Firestore. This means we only ever store
-                    encrypted gibberish, and we have no way to access your
-                    secrets. When you export a backup, that file is also
-                    protected by strong, industry-standard encryption.
+                    Account secrets are encrypted in your browser before they
+                    are stored in Firestore, and database rules restrict access
+                    to the owning user. This protects stored data from access to
+                    Firestore alone, but it does not protect against a
+                    compromised browser, device, deployment, or app dependency
+                    while the vault is unlocked. The app has not had an
+                    independent security audit. Encrypted backups are also
+                    available.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="item-4">

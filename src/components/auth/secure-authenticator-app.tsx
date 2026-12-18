@@ -4,13 +4,16 @@ import { MainApp } from '@/components/auth/main-app';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser, useAuth } from '@/firebase';
 import { AuthScreen } from './auth-screen';
+import { useTotp } from '@/contexts/totp-context';
 
 export function SecureAuthenticatorApp() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const { lockVault } = useTotp();
 
   const handleSignOut = () => {
-    auth.signOut();
+    lockVault();
+    void auth.signOut();
   };
 
   if (isUserLoading) {

@@ -80,8 +80,8 @@ export function ExportAccountsDialog({ isOpen, onOpenChange }: ExportAccountsDia
         setStep('phrase');
       }
     } else if (step === 'password') {
-       if (password.length < 8) {
-            toast({ variant: "destructive", title: "Password too short", description: "Please use a password of at least 8 characters." });
+       if (password.length < 12) {
+            toast({ variant: "destructive", title: "Password too short", description: "Please use a password of at least 12 characters." });
             return;
         }
         if (password !== confirmPassword) {
@@ -208,7 +208,7 @@ export function ExportAccountsDialog({ isOpen, onOpenChange }: ExportAccountsDia
                     <div className="space-y-2">
                         <Label htmlFor="export-password">Backup Password</Label>
                         <Input id="export-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter a strong password" />
-                         <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
+                         <p className="text-xs text-muted-foreground">Minimum 12 characters.</p>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="confirm-password">Confirm Password</Label>

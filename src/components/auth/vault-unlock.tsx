@@ -16,7 +16,7 @@ interface VaultUnlockProps {
 }
 
 export function VaultUnlock({ isCreateMode }: VaultUnlockProps) {
-    const { unlockVault, isUnlocking, vaultError, isVaultLocked } = useTotp();
+    const { unlockVault, isUnlocking, vaultError, isVaultLocked, lockVault } = useTotp();
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [localError, setLocalError] = useState<string | null>(null);
@@ -37,8 +37,8 @@ export function VaultUnlock({ isCreateMode }: VaultUnlockProps) {
         setLocalError(null);
         
         if (isCreateMode) {
-            if (password.length < 8) {
-                setLocalError("Password must be at least 8 characters long.");
+            if (password.length < 12) {
+                setLocalError("Password must be at least 12 characters long.");
                 return;
             }
             if (password !== confirmPassword) {
@@ -50,7 +50,8 @@ export function VaultUnlock({ isCreateMode }: VaultUnlockProps) {
     };
 
     const handleSignOut = () => {
-        auth.signOut();
+        lockVault();
+        void auth.signOut();
     };
 
     const errorToDisplay = localError || vaultError;
@@ -91,7 +92,7 @@ export function VaultUnlock({ isCreateMode }: VaultUnlockProps) {
                                 required
                                 autoFocus
                             />
-                            {isCreateMode && <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>}
+                            {isCreateMode && <p className="text-xs text-muted-foreground">Minimum 12 characters. A unique passphrase is recommended.</p>}
                         </div>
                         
                         {isCreateMode && (

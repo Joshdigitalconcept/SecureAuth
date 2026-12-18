@@ -72,6 +72,7 @@ interface TotpContextType {
   isUnlocking: boolean;
   vaultError: string | null;
   isVaultLocked: boolean;
+  lockVault: () => void;
 }
 
 const TotpContext = createContext<TotpContextType | undefined>(undefined);
@@ -97,10 +98,27 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
 
   const [dek, setDek] = useState<CryptoKey | null>(null);
+  const [dekUserId, setDekUserId] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [isVaultInitialized, setIsVaultInitialized] = useState<boolean | null>(null);
   const [isCheckingVault, setIsCheckingVault] = useState(true);
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const vaultGeneration = React.useRef(0);
+  const lastSteps = React.useRef<Record<string, number>>({});
+  const previousUserId = React.useRef(user?.uid ?? null);
+
+  const lockVault = useCallback(() => {
+    vaultGeneration.current += 1;
+    setDek(null);
+    setDekUserId(null);
+    setCodes({});
+    setProgress({});
+    setVaultError(null);
+    setIsUnlocking(false);
+    lastSteps.current = {};
+  }, []);
 
   const accountsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -113,22 +131,39 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const { data: accounts, isLoading } = useCollection<Account>(accountsQuery);
 
   useEffect(() => {
+    const currentUserId = user?.uid ?? null;
+    if (previousUserId.current !== currentUserId) {
+      previousUserId.current = currentUserId;
+      lockVault();
+      setIsVaultInitialized(null);
+    }
+  }, [user?.uid, lockVault]);
+
+  useEffect(() => {
+    let isCurrent = true;
+
     if (!user || !firestore) {
         setIsCheckingVault(false);
         setIsVaultInitialized(null);
-        return;
+        return () => {
+          isCurrent = false;
+        };
     }
     
     setIsCheckingVault(true);
     const vaultMetaRef = doc(firestore, `users/${user.uid}/vault`, 'metadata');
     getDoc(vaultMetaRef).then(snap => {
-        setIsVaultInitialized(snap.exists());
+        if (isCurrent) setIsVaultInitialized(snap.exists());
     }).catch(err => {
         console.error("Error checking for vault", err);
-        setIsVaultInitialized(null);
+        if (isCurrent) setIsVaultInitialized(null);
     }).finally(() => {
-        setIsCheckingVault(false);
+        if (isCurrent) setIsCheckingVault(false);
     });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [user, firestore]);
   
   const unlockVault = useCallback(async (password: string) => {
@@ -137,6 +172,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     
+    const generation = vaultGeneration.current;
+    const userId = user.uid;
     setIsUnlocking(true);
     setVaultError(null);
     
@@ -150,6 +187,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         const newDek = await generateDek();
         const { iv: dekIv, wrappedDek } = await wrapDek(newDek, kek);
 
+        if (generation !== vaultGeneration.current) return;
+
         const vaultMetadata: VaultMetadata = {
             id: 'metadata',
             kekSalt: toBase64(kekSalt),
@@ -159,6 +198,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         
         await setDocumentNonBlocking(vaultMetaRef, vaultMetadata, {});
         setDek(newDek);
+        setDekUserId(userId);
         setIsVaultInitialized(true); // Vault is now initialized
       } else {
         // --- UNLOCK MODE ---
@@ -170,28 +210,32 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         const kek = await deriveKek(password, kekSalt);
         const unwrappedDek = await unwrapDek(vaultMetadata.wrappedDek, vaultMetadata.dekIv, kek);
         
+        if (generation !== vaultGeneration.current) return;
+
         setDek(unwrappedDek);
+        setDekUserId(userId);
       }
     } catch (e: any) {
+      if (generation !== vaultGeneration.current) return;
       console.error("Vault unlock/create failed:", e);
       setVaultError(e.message || "Invalid password or corrupted data.");
     } finally {
-      setIsUnlocking(false);
+      if (generation === vaultGeneration.current) {
+        setIsUnlocking(false);
+      }
     }
   }, [user, firestore, isVaultInitialized]);
 
 
-  const [codes, setCodes] = useState<Record<string, string>>({});
-  const [progress, setProgress] = useState<Record<string, number>>({});
-
   const generateAccountCode = useCallback(async (account: Account): Promise<string> => {
-    if (!dek || !account.encryptedSecret || !account.secretIv) {
+    const generation = vaultGeneration.current;
+    if (!dek || dekUserId !== user?.uid || !account.encryptedSecret || !account.secretIv) {
       console.warn(`Account for ${account.issuer} is missing encrypted secret data.`);
       return 'Error';
     }
 
     const decryptedSecret = await decryptSecret(account.encryptedSecret, account.secretIv, dek);
-    if (!decryptedSecret) return 'Error';
+    if (!decryptedSecret || generation !== vaultGeneration.current) return 'Error';
 
     try {
       const totp = new TOTP({
@@ -207,16 +251,19 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       console.error(`Could not generate a code for ${account.issuer}:`, error);
       return 'Error';
     }
-  }, [dek]);
+  }, [dek, dekUserId, user?.uid]);
 
   const generateAllCodes = useCallback(async () => {
     if (!accounts || !dek) return;
 
+    const generation = vaultGeneration.current;
     const entries = await Promise.all(accounts.map(async account => [
       account.id,
       await generateAccountCode(account),
     ] as const));
-    setCodes(Object.fromEntries(entries));
+    if (generation === vaultGeneration.current) {
+      setCodes(Object.fromEntries(entries));
+    }
   }, [accounts, dek, generateAccountCode]);
 
   useEffect(() => {
@@ -224,8 +271,6 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       generateAllCodes();
     }
   }, [accounts, dek, generateAllCodes]);
-
-  const lastSteps = React.useRef<Record<string, number>>({});
 
   useEffect(() => {
     const updateTimers = () => {
@@ -240,8 +285,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         lastSteps.current[account.id] = step;
 
         if (dek && previousStep !== undefined && previousStep !== step) {
+          const generation = vaultGeneration.current;
           void generateAccountCode(account).then(code => {
-            setCodes(current => ({ ...current, [account.id]: code }));
+            if (generation === vaultGeneration.current) {
+              setCodes(current => ({ ...current, [account.id]: code }));
+            }
           });
         }
       }
@@ -321,7 +369,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
 
   const getAccountCode = useCallback((accountId: string) => codes[accountId], [codes]);
 
-  const isVaultLocked = !!user && !dek;
+  const isVaultLocked = !!user && (!dek || dekUserId !== user.uid);
 
   const value = useMemo(() => ({
     accounts: accounts || [],
@@ -336,7 +384,8 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     isUnlocking,
     vaultError,
     isVaultLocked,
-  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, recordUsage, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked]);
+    lockVault,
+  }), [accounts, addAccount, updateAccount, deleteAccount, getAccountCode, recordUsage, progress, isLoading, unlockVault, isUnlocking, vaultError, isVaultLocked, lockVault]);
   
   if (isVaultLocked) {
       if (isLoading || isCheckingVault) {

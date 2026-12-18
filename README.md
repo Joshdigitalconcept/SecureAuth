@@ -2,15 +2,15 @@
 
 Secure Authenticator is a modern, privacy-focused, and feature-rich two-factor authentication (2FA) application built with Next.js and Firebase. It provides a secure and organized way to manage your one-time passwords, ensuring that your sensitive data remains yours and yours alone.
 
-## 🛡️ Security Model: Zero-Knowledge Encryption
+## 🛡️ Security Model: Client-Side Encryption
 
-Your security is the top priority. This application employs a **zero-knowledge** architecture, meaning your sensitive account secrets are encrypted on your device *before* they are ever sent to the cloud.
+Account secrets are encrypted in the browser before they are written to Firestore.
 
--   **Master Password:** Your vault is protected by a unique Master Password that you create. This password is used to derive an encryption key that never leaves your device.
--   **End-to-End Encryption:** We only store encrypted, unreadable data in the database. No one—not even the application administrators—can access your TOTP secrets.
--   **Encrypted Backups:** All exported backups are protected with strong, industry-standard encryption, secured by either a password, a 24-word recovery phrase, or both.
+-   **Separate vault password:** A key derived from your master password protects a randomly generated vault key. The master password is not sent to Firebase during normal use.
+-   **Encrypted Firestore data:** Firestore stores encrypted TOTP secrets and the wrapped vault key. Firestore access is restricted to the authenticated owner by security rules.
+-   **Encrypted backups:** Backups are encrypted with AES-GCM. A backup can be configured with a password, a recovery phrase, or both; when both are configured, either one can unlock the backup.
 
-**Important:** Because we do not know your Master Password, we cannot recover it for you. It is crucial to remember it or store it safely.
+**Limitations:** This is a browser application, not an independently audited security product. While the vault is unlocked, the app's JavaScript can access decrypted secrets; a compromised browser, deployment, or app dependency could therefore expose them. Choose a long, unique master passphrase and keep encrypted backups safe. Losing the master password can make the vault unrecoverable.
 
 ## ✨ Key Features
 
@@ -58,6 +58,10 @@ Variables** for each environment you deploy, then redeploy:
 These are Firebase web-app configuration values, not Admin SDK credentials.
 Never add service-account private keys to `NEXT_PUBLIC_*` variables or commit
 `.env.local`.
+
+If a deployment reports `auth/invalid-api-key`, verify that the API key and
+other required values match the Firebase project's web app settings, are set
+for the Vercel environment being deployed, and redeploy after saving them.
 
 ## 🔑 Service Compatibility
 
