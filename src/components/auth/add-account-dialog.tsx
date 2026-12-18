@@ -447,7 +447,7 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
                 <p className="text-sm text-muted-foreground">
-                  Match these settings to the values provided by the service. Most services use SHA-1, 6 digits, and 30 seconds.
+                  Match these settings exactly to the service. Most services use SHA-1, 6 digits, and 30 seconds; a different selection will generate codes that the service rejects.
                 </p>
                 <FormField
                   control={form.control}

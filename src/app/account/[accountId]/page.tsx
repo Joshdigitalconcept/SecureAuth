@@ -21,7 +21,8 @@ import {
   Clock,
   Notebook,
   Tag,
-  AlertCircle
+  AlertCircle,
+  Settings2
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -221,6 +222,15 @@ export default function AccountDetailPage() {
                                 </div>
                             </div>
                         )}
+                        <div className="flex items-start gap-4">
+                            <Settings2 className="size-5 mt-0.5 text-muted-foreground"/>
+                            <div>
+                                <p className="font-medium">TOTP settings</p>
+                                <p className="text-muted-foreground">
+                                    {account.algorithm?.replace('SHA', 'SHA-') || 'SHA-1'} · {account.digits || 6} digits · {account.period || 30} seconds
+                                </p>
+                            </div>
+                        </div>
                         {account.createdAt && (
                             <div className="flex items-start gap-4">
                                 <Calendar className="size-5 mt-0.5 text-muted-foreground"/>

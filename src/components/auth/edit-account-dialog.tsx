@@ -38,6 +38,9 @@ const formSchema = z.object({
   issuer: z.string().min(1, { message: 'Account name is required' }),
   notes: z.string().optional(),
   category: z.string().optional(),
+  algorithm: z.enum(['SHA1', 'SHA256', 'SHA512']),
+  digits: z.enum(['6', '8']),
+  period: z.enum(['30', '60']),
 });
 
 const categories: AccountCategory[] = ['Work', 'Finance', 'Social', 'Dev', 'Gaming', 'Other'];
@@ -58,6 +61,9 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
       issuer: '',
       notes: '',
       category: '',
+      algorithm: 'SHA1',
+      digits: '6',
+      period: '30',
     },
   });
   
@@ -67,6 +73,9 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
         issuer: account.issuer,
         notes: account.notes || '',
         category: account.category || '',
+        algorithm: account.algorithm || 'SHA1',
+        digits: account.digits === 8 ? '8' : '6',
+        period: account.period === 60 ? '60' : '30',
       });
     }
   }, [account, form, isOpen]);
@@ -77,6 +86,9 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
         issuer: values.issuer,
         notes: values.notes,
         category: values.category as AccountCategory || undefined,
+        algorithm: values.algorithm,
+        digits: values.digits === '8' ? 8 : 6,
+        period: values.period === '60' ? 60 : 30,
     });
     toast({
       title: "Account Updated",
@@ -109,6 +121,72 @@ export function EditAccountDialog({ isOpen, onOpenChange, account }: EditAccount
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="algorithm"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>TOTP algorithm</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="SHA1">SHA-1</SelectItem>
+                      <SelectItem value="SHA256">SHA-256</SelectItem>
+                      <SelectItem value="SHA512">SHA-512</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="digits"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Code length</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="6">6 digits</SelectItem>
+                        <SelectItem value="8">8 digits</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="period"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Time period</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="30">30 seconds</SelectItem>
+                        <SelectItem value="60">60 seconds</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <FormField
               control={form.control}
               name="category"
