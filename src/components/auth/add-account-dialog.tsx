@@ -455,6 +455,28 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
     },
   });
 
+  // A setup link (otpauth://) states its own settings, so fill them all in from it.
+  function applySetupLink(value: string): boolean {
+    if (!/^\s*otpauth:\/\//i.test(value)) return false;
+    try {
+      const otp = URI.parse(value.trim());
+      if (!(otp instanceof OTPAuthTOTP) || !isSupportedTotpAlgorithm(otp.algorithm)) return false;
+      const issuer = otp.issuer.trim();
+      const label = otp.label.trim();
+      form.setValue('issuer', issuer || label);
+      form.setValue('accountName', issuer ? label : '');
+      form.setValue('secret', otp.secret.base32);
+      form.setValue('algorithm', otp.algorithm);
+      form.setValue('digits', String(otp.digits));
+      form.setValue('period', String(otp.period));
+      form.clearErrors();
+      toast({ title: 'Setup link detected', description: `Using ${otp.algorithm}, ${otp.digits} digits, ${otp.period}s.` });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       const added = await addAccount({
@@ -544,9 +566,16 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
                   name="secret"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Secret Key</FormLabel>
+                      <FormLabel>Secret key or setup link</FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="Paste your secret key" {...field} />
+                        <Input
+                          type="password"
+                          placeholder="Paste secret key or otpauth:// link"
+                          {...field}
+                          onChange={event => {
+                            if (!applySetupLink(event.target.value)) field.onChange(event);
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

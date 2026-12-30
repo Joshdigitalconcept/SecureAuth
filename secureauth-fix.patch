@@ -1,0 +1,132 @@
+diff --git a/src/components/auth/add-account-dialog.tsx b/src/components/auth/add-account-dialog.tsx
+index ef11e94..19c0d9b 100644
+--- a/src/components/auth/add-account-dialog.tsx
++++ b/src/components/auth/add-account-dialog.tsx
+@@ -455,6 +455,28 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
+     },
+   });
+ 
++  // A setup link (otpauth://) states its own settings, so fill them all in from it.
++  function applySetupLink(value: string): boolean {
++    if (!/^\s*otpauth:\/\//i.test(value)) return false;
++    try {
++      const otp = URI.parse(value.trim());
++      if (!(otp instanceof OTPAuthTOTP) || !isSupportedTotpAlgorithm(otp.algorithm)) return false;
++      const issuer = otp.issuer.trim();
++      const label = otp.label.trim();
++      form.setValue('issuer', issuer || label);
++      form.setValue('accountName', issuer ? label : '');
++      form.setValue('secret', otp.secret.base32);
++      form.setValue('algorithm', otp.algorithm);
++      form.setValue('digits', String(otp.digits));
++      form.setValue('period', String(otp.period));
++      form.clearErrors();
++      toast({ title: 'Setup link detected', description: `Using ${otp.algorithm}, ${otp.digits} digits, ${otp.period}s.` });
++      return true;
++    } catch {
++      return false;
++    }
++  }
++
+   async function onSubmit(values: z.infer<typeof formSchema>) {
+     try {
+       const added = await addAccount({
+@@ -544,9 +566,16 @@ export function AddAccountDialog({ isOpen, onOpenChange }: AddAccountDialogProps
+                   name="secret"
+                   render={({ field }) => (
+                     <FormItem>
+-                      <FormLabel>Secret Key</FormLabel>
++                      <FormLabel>Secret key or setup link</FormLabel>
+                       <FormControl>
+-                        <Input type="password" placeholder="Paste your secret key" {...field} />
++                        <Input
++                          type="password"
++                          placeholder="Paste secret key or otpauth:// link"
++                          {...field}
++                          onChange={event => {
++                            if (!applySetupLink(event.target.value)) field.onChange(event);
++                          }}
++                        />
+                       </FormControl>
+                       <FormMessage />
+                     </FormItem>
+diff --git a/src/contexts/totp-context.tsx b/src/contexts/totp-context.tsx
+index edf4c41..2cd1c5a 100644
+--- a/src/contexts/totp-context.tsx
++++ b/src/contexts/totp-context.tsx
+@@ -120,6 +120,34 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
+   const vaultGeneration = React.useRef(0);
+   const lastSteps = React.useRef<Record<string, number>>({});
+   const previousUserId = React.useRef(user?.uid ?? null);
++  // Server time minus device time, in ms. TOTP codes are rejected if the clock is wrong.
++  const clockOffset = React.useRef(0);
++  const [clockSynced, setClockSynced] = useState(0);
++
++  useEffect(() => {
++    const sync = async () => {
++      try {
++        const start = Date.now();
++        const response = await fetch(`/?t=${start}`, { method: 'HEAD', cache: 'no-store' });
++        const end = Date.now();
++        const header = response.headers.get('date');
++        if (!header) return;
++        const age = Number(response.headers.get('age')) || 0;
++        // The Date header is truncated to whole seconds, hence the extra 500ms.
++        const offset = Date.parse(header) + age * 1000 + 500 - (start + end) / 2;
++        const next = Math.abs(offset) > 2000 ? offset : 0;
++        if (Number.isFinite(next)) {
++          clockOffset.current = next;
++          setClockSynced(count => count + 1);
++        }
++      } catch {
++        // Offline: keep using the device clock.
++      }
++    };
++    void sync();
++    window.addEventListener('focus', sync);
++    return () => window.removeEventListener('focus', sync);
++  }, []);
+ 
+   const lockVault = useCallback(() => {
+     vaultGeneration.current += 1;
+@@ -258,7 +286,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
+         period: normalizeTotpPeriod(account.period),
+         secret: normalizeBase32Secret(decryptedSecret),
+       });
+-      return totp.generate();
++      return totp.generate({ timestamp: Date.now() + clockOffset.current });
+     } catch (error) {
+       console.error(`Could not generate a code for ${account.issuer}:`, error);
+       return 'Error';
+@@ -282,11 +310,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
+     if (accounts && dek) {
+       generateAllCodes();
+     }
+-  }, [accounts, dek, generateAllCodes]);
++  }, [accounts, dek, generateAllCodes, clockSynced]);
+ 
+   useEffect(() => {
+     const updateTimers = () => {
+-      const now = Date.now();
++      const now = Date.now() + clockOffset.current;
+       const nextProgress: Record<string, number> = {};
+ 
+       for (const account of accounts || []) {
+@@ -313,7 +341,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
+     const scheduleBoundaryUpdate = () => {
+       if (!accounts?.length) return;
+ 
+-      const now = Date.now();
++      const now = Date.now() + clockOffset.current;
+       const delay = Math.min(...accounts.map(account => {
+         const periodMs = normalizeTotpPeriod(account.period) * 1000;
+         const remainder = now % periodMs;
+@@ -333,7 +361,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
+       clearInterval(progressTimer);
+       if (boundaryTimer) clearTimeout(boundaryTimer);
+     };
+-  }, [accounts, dek, generateAccountCode]);
++  }, [accounts, dek, generateAccountCode, clockSynced]);
+ 
+   const addAccount = useCallback(
+     async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>): Promise<boolean> => {

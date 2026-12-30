@@ -120,6 +120,34 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
   const vaultGeneration = React.useRef(0);
   const lastSteps = React.useRef<Record<string, number>>({});
   const previousUserId = React.useRef(user?.uid ?? null);
+  // Server time minus device time, in ms. TOTP codes are rejected if the clock is wrong.
+  const clockOffset = React.useRef(0);
+  const [clockSynced, setClockSynced] = useState(0);
+
+  useEffect(() => {
+    const sync = async () => {
+      try {
+        const start = Date.now();
+        const response = await fetch(`/?t=${start}`, { method: 'HEAD', cache: 'no-store' });
+        const end = Date.now();
+        const header = response.headers.get('date');
+        if (!header) return;
+        const age = Number(response.headers.get('age')) || 0;
+        // The Date header is truncated to whole seconds, hence the extra 500ms.
+        const offset = Date.parse(header) + age * 1000 + 500 - (start + end) / 2;
+        const next = Math.abs(offset) > 2000 ? offset : 0;
+        if (Number.isFinite(next)) {
+          clockOffset.current = next;
+          setClockSynced(count => count + 1);
+        }
+      } catch {
+        // Offline: keep using the device clock.
+      }
+    };
+    void sync();
+    window.addEventListener('focus', sync);
+    return () => window.removeEventListener('focus', sync);
+  }, []);
 
   const lockVault = useCallback(() => {
     vaultGeneration.current += 1;
@@ -258,7 +286,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
         period: normalizeTotpPeriod(account.period),
         secret: normalizeBase32Secret(decryptedSecret),
       });
-      return totp.generate();
+      return totp.generate({ timestamp: Date.now() + clockOffset.current });
     } catch (error) {
       console.error(`Could not generate a code for ${account.issuer}:`, error);
       return 'Error';
@@ -282,11 +310,11 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     if (accounts && dek) {
       generateAllCodes();
     }
-  }, [accounts, dek, generateAllCodes]);
+  }, [accounts, dek, generateAllCodes, clockSynced]);
 
   useEffect(() => {
     const updateTimers = () => {
-      const now = Date.now();
+      const now = Date.now() + clockOffset.current;
       const nextProgress: Record<string, number> = {};
 
       for (const account of accounts || []) {
@@ -313,7 +341,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
     const scheduleBoundaryUpdate = () => {
       if (!accounts?.length) return;
 
-      const now = Date.now();
+      const now = Date.now() + clockOffset.current;
       const delay = Math.min(...accounts.map(account => {
         const periodMs = normalizeTotpPeriod(account.period) * 1000;
         const remainder = now % periodMs;
@@ -333,7 +361,7 @@ export function TotpProvider({ children }: { children: React.ReactNode }) {
       clearInterval(progressTimer);
       if (boundaryTimer) clearTimeout(boundaryTimer);
     };
-  }, [accounts, dek, generateAccountCode]);
+  }, [accounts, dek, generateAccountCode, clockSynced]);
 
   const addAccount = useCallback(
     async (accountData: { secret: string } & Partial<Omit<Account, 'id' | 'encryptedSecret' | 'secretIv'>>): Promise<boolean> => {
